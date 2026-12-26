@@ -1,5 +1,6 @@
 // Shared lighting: one sun with a sharp near shadow map and a baked whole-district map, plus warm haze.
 import * as T from 'three';
+import { SH } from './shadow.js';
 
 export const SUN = new T.Vector3(Math.cos(.868), 0, Math.sin(.868)).multiplyScalar(Math.cos(.227)); SUN.y = Math.sin(.227);   // 13 deg up, south-east, matches the sky photo
 export const U = { time: { value: 0 }, refl: { value: null }, reflVP: { value: new T.Matrix4() }, reflOn: { value: 0 }, wet: { value: 1 }, hero: { value: new T.Vector3() }, noise: { value: null }, cam: { value: new T.Vector3() }, fwd: { value: new T.Vector2(0, 1) }, fr: { value: 0 }, run: { value: new T.Vector4(0, 0, 0, 0) } };
@@ -18,12 +19,12 @@ const C = T.ShaderChunk;
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
     vec3 sp0 = vDirectionalShadowCoord[0].xyz; float se = max( abs( sp0.x - .5 ), abs( sp0.y - .5 ) ) * 2.;
     float sNear = 1., sFar = 1.;
-    if ( se < .99 ) sNear = getShadow( directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, 1., directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0] );
+    if ( se < .99 ) { vec3 c0 = vDirectionalShadowCoord[0].xyz; c0.z += directionalLightShadows[0].shadowBias; float o = .85 / directionalLightShadows[0].shadowMapSize.x; sNear = .25 * ( texture( uSN, c0 + vec3( o, o * .4, 0. ) ) + texture( uSN, c0 + vec3( - o * .4, o, 0. ) ) + texture( uSN, c0 + vec3( - o, - o * .4, 0. ) ) + texture( uSN, c0 + vec3( o * .4, - o, 0. ) ) ); }
     vec4 sc1 = vDirectionalShadowCoord[1];
     #ifdef SOFTF
       { float n0 = fract(52.9829189*fract(dot(floor(gl_FragCoord.xy)+uFr*5.588238,vec2(.06711056,.00583715)))); sc1.xy += ( vec2( n0, fract( n0 * 7.13 ) ) - .5 ) * .0075; }   // crowns on cards: a ragged edge of light instead of a ruled line
     #endif
-    if ( se > .80 ) sFar = getShadow( directionalShadowMap[1], directionalLightShadows[1].shadowMapSize, 1., directionalLightShadows[1].shadowBias, directionalLightShadows[1].shadowRadius, sc1 );
+    if ( se > .80 ) { vec3 c1 = sc1.xyz; c1.z += directionalLightShadows[1].shadowBias; float o = .6 / directionalLightShadows[1].shadowMapSize.x; sFar = .5 * ( texture( uSF, c1 + vec3( o, o, 0. ) ) + texture( uSF, c1 - vec3( o, o, 0. ) ) ); if ( max( abs( sc1.x - .5 ), abs( sc1.y - .5 ) ) > .5 ) sFar = 1.; }
     gShadow = receiveShadow ? mix( sNear, sFar, smoothstep( .82, .98, se ) ) : 1.;
     directLight.color *= gShadow;
   #endif
@@ -31,7 +32,55 @@ const C = T.ShaderChunk;
 #endif
 ` + s.slice(b);
 }
+C.shadowmap_pars_fragment = '#ifdef USE_SHADOWMAP\nuniform highp sampler2DShadow uSN,uSF;\n#endif\n' + C.shadowmap_pars_fragment;
 C.common += '\nvec3 gSun=vec3(0.);float gShadow=1.;\n';
+
+// ---- Light worked out beforehand by ray tracing (see the bake folder): how much sky each spot sees and from where, and what the sunlit walls and lawns throw back.
+// One set of numbers lights everything, houses and people alike: a volume of probes every 2.5 m that follows the terrain, eight layers high, and a half-metre map for the ground itself.
+export const BK = { uBA: { value: null }, uBB: { value: null }, uBT: { value: null }, uBG: { value: null } };
+{
+  const get = T.ShaderChunk.lights_fragment_maps, old = 'iblIrradiance += getIBLIrradiance( geometryNormal );';
+  if (!get.includes(old)) throw new Error('three.js ambient chunk changed');
+  C.lights_fragment_maps = get.replace(old, 'iblIrradiance += bakedLight( geometryNormal, geometryViewDir );') + `
+#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+  radiance = mix( gBounce, radiance, gOpen );
+  #ifdef USE_CLEARCOAT
+    clearcoatRadiance = mix( gBounce, clearcoatRadiance, gOpen );
+  #endif
+#endif`;
+  C.envmap_physical_pars_fragment += /* glsl */`
+#ifdef USE_ENVMAP
+#ifndef BKP
+#define BKP .52
+#endif
+uniform highp sampler3D uBA,uBB; uniform highp sampler2D uBT,uBG; float gOpen=1.; vec3 gBounce=vec3(0.);
+vec3 bakedLight( vec3 n, vec3 vd ){
+  vec3 wn=inverseTransformDirection(n,viewMatrix), wp=cameraPosition-vViewPosition*mat3(viewMatrix), p=wp+wn*1.2;
+  vec2 g=(vec2(p.x,-p.z)+341.25)/762.5; float h=max(p.y-texture(uBT,g).r-.25,0.), k=log2(h/1.6+1.)/.66;
+  vec3 q=vec3(g,(k+.5)/8.); vec4 a=texture(uBA,q), b=texture(uBB,q); float s=1.9*pow(max(a.x*a.x*1.368,.012),BKP); vec3 d=(a.yzw-.504)*3.;
+  float e=max(0.,1.+dot(d,wn));
+  #ifdef BAKEG
+    float gm=texture(uBG,(vec2(wp.x,-wp.z)+340.)/760.).r; float E=2.95*pow(max(gm*gm,.012),BKP)*e/max(.25,1.+d.y);
+  #else
+    float E=s*e;
+  #endif
+  E=max(E,.10); vec3 tint=vec3(.910,1.026,1.108)+vec3(.626,.700,.841)*wn.y; tint/=dot(tint,vec3(.3,.59,.11));
+  vec3 bo=b.rgb*b.rgb*2.4; float by=(b.a-.504)*4.;
+  vec3 R=inverseTransformDirection(reflect(-vd,n),viewMatrix); float vis=s*(1.+1.5*dot(d,R))/(1.9*max(.4,1.+dot(R,vec3(.45,1.04,.77))));
+  gOpen=smoothstep(.05,.62,vis); gBounce=bo*.318*max(.4,1.+1.5*by*R.y-.6*dot(d.xz,R.xz));
+  return tint*E+bo*max(.25,1.+by*wn.y-.45*dot(d.xz,wn.xz));
+}
+#endif`;
+  // every material gets the four textures, whatever else it does to its own shader
+  const P = T.Material.prototype, none = P.onBeforeCompile, wrap = f => { const w = function (s, r) { Object.assign(s.uniforms, BK, SH); f.call(this, s, r); }; w.toString = () => String(f); return w; }, plain = wrap(none); Object.defineProperty(P, 'onBeforeCompile', { configurable: true, get() { return this._obw || plain; }, set(f) { this._obw = wrap(f); } });
+}
+export async function loadBake(terr) {
+  const px = async u => { const b = await img(u), c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); return x.getImageData(0, 0, b.width, b.height).data; }, N = 305, L = 8, [A, B, D] = await Promise.all(['b1', 'b2', 'b3'].map(k => px(`data/${k}.webp`))), a = new Uint8Array(N * N * L * 4), b = new Uint8Array(a.length);
+  let o = 0; for (let k = 0; k < L; k++) for (let j = 0; j < N; j++) { let i = (((k >> 2) * N + j) * N * 4 + (k & 3) * N) * 4; for (let x = 0; x < N; x++, i += 4, o += 4) { a[o] = A[i]; a[o + 1] = A[i + 1]; a[o + 2] = A[i + 2]; a[o + 3] = D[i]; b[o] = B[i]; b[o + 1] = B[i + 1]; b[o + 2] = B[i + 2]; b[o + 3] = D[i + 1]; } }
+  const vol = d => { const t = new T.Data3DTexture(d, N, N, L); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; };
+  BK.uBA.value = vol(a); BK.uBB.value = vol(b); const hf = new Uint16Array(terr.f.length); for (let i = 0; i < hf.length; i++) hf[i] = T.DataUtils.toHalfFloat(terr.f[i]); const h = new T.DataTexture(hf, terr.n, terr.n, T.RedFormat, T.HalfFloatType); h.minFilter = h.magFilter = T.LinearFilter; h.needsUpdate = true; BK.uBT.value = h;
+  const g = new T.Texture(await img('data/b0.webp')); g.format = T.RedFormat; g.flipY = false; g.colorSpace = T.NoColorSpace; g.minFilter = T.LinearFilter; g.generateMipmaps = false; g.unpackAlignment = 1; g.needsUpdate = true; BK.uBG.value = g;
+}
 C.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogP;\n#endif'; C.fog_vertex = '#ifdef USE_FOG\nvFogP=mvPosition.xyz;\n#endif';
 C.fog_pars_fragment = /* glsl */`#ifdef USE_FOG
   uniform vec3 fogColor; uniform float fogDensity; varying vec3 vFogP;

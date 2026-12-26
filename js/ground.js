@@ -109,7 +109,7 @@ export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot) {
       #endif
       float rim=smoothstep(.475,.50,low)*(1.-damp); gWetR=damp;
       c*=mix(1.,mix(1.-.16*rim,.56,damp),hard)*mix(1.,.86,1.-hard); c=mix(c,c*.36+vec3(.010,.009,.007),gPud);
-      float bAO=mix(.42,1.,smoothstep(0.,.42,m2.g)); gN=nn; diffuseColor.rgb*=c;`)
+      gN=nn; diffuseColor.rgb*=c;`)
     .replace('#include <roughnessmap_fragment>', /* glsl */`float roughnessFactor=nn.b; roughnessFactor=mix(roughnessFactor,mix(mix(.86,.52,kR*smoothstep(.30,.50,low)),.20,damp)*(.75+.4*nn.b),hard); roughnessFactor=mix(roughnessFactor,.62,(1.-hard)*.6); roughnessFactor=mix(roughnessFactor,.022,gPud);`)
     .replace('#include <normal_fragment_maps>', /* glsl */`
       { vec2 t=(gN.rg*2.-1.)*mix(1.05,.55,hard*damp); t=mix(t,(N3(e*.35+uTime*.013).rg+N3(e*.62-uTime*.017).gb-1.)*.010,gPud); vec3 wn=normalize(vec3(t.x,1.,-t.y)); vec3 gn=normalize(cross(dFdx(vW),dFdy(vW))); if(gn.y<0.)gn=-gn; wn=normalize(mix(wn+vec3(gn.x,0.,gn.z),vec3(wn.x,1.,wn.z),gPud)); normal=normalize((viewMatrix*vec4(wn,0.)).xyz); }`)
@@ -118,9 +118,9 @@ export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot) {
       { vec3 V=normalize(vW-cameraPosition); vec3 wn=inverseTransformDirection(normal,viewMatrix); vec3 R=reflect(V,normalize(mix(vec3(0.,1.,0.),wn,mix(.30,1.,gPud)))); R.y=max(R.y,.015);
         vec4 pr=uRVP*vec4(vW+R*(9.+length(vW-cameraPosition)*.8),1.); vec2 ru=pr.xy/pr.w*.5+.5; vec2 ed=smoothstep(vec2(0.),vec2(.05),ru)*smoothstep(vec2(1.),vec2(.95),ru);
         float k=uROn*ed.x*ed.y*step(0.,pr.w); float lod=mix(5.2,3.0,hard*damp)*(1.-gPud); vec3 rc=min(textureLod(uRefl,clamp(ru,.002,.998),lod).rgb,vec3(30.)); if(!(dot(rc,vec3(1.))<1e3))rc=radiance;
-        radiance=mix(radiance,rc,k*max(gPud,hard*damp*.95)); iblIrradiance*=bAO*(1.-.45*m2.b*(1.-hard*.5)); radiance*=mix(bAO,1.,gPud*k); radiance*=mix(1.,.30,(1.-uROn)*max(gPud,hard*damp)); }
+        radiance=mix(radiance,rc,k*max(gPud,hard*damp*.95)); radiance*=mix(1.,.30,(1.-uROn)*max(gPud,hard*damp)); }
       #endif`);
-  }; mat.defines = { ...mat.defines, CRK: q.alt ? 1 : 3, ...(q.alt ? { LITE: '' } : {}) }; mat.customProgramCacheKey = () => ['ground', 'slab', 'lawn', 'lot'][slab]; return mat; }, mat = mkMat(0);
+  }; mat.defines = { ...mat.defines, BAKEG: '', CRK: q.alt ? 1 : 3, ...(q.alt ? { LITE: '' } : {}) }; mat.customProgramCacheKey = () => ['ground', 'slab', 'lawn', 'lot'][slab]; return mat; }, mat = mkMat(0);
   const idxCache = {};
   for (let cy = 0; cy < n - 1; cy += cs) for (let cx = 0; cx < n - 1; cx += cs) {
     const w = Math.min(cs, n - 1 - cx), h = Math.min(cs, n - 1 - cy), pos = new Float32Array((w + 1) * (h + 1) * 3), nor = new Float32Array(pos.length); let k = 0;
@@ -171,7 +171,7 @@ export function buildScatter(terr, M, q, leafTex) {
     mat.customProgramCacheKey = () => 'scatter' + kind; const m = new T.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; G.add(m); return m; };
   const NB = q.blades ?? 14, bw = .0055 * Math.sqrt(14 / NB); const P = [], UV = [], N = [], I = []; for (let b = 0; b < NB; b++) { const a = b / NB * 6.283 + Math.random(), r = .02 + Math.random() * .13, h = .055 + Math.random() * .085, w = bw, ln = .03 + Math.random() * .05, cx = Math.cos(a) * r, cz = Math.sin(a) * r, dx = -Math.sin(a) * w, dz = Math.cos(a) * w, o = P.length / 3; P.push(cx - dx, 0, cz - dz, cx + dx, 0, cz + dz, cx - dx * .7 + Math.cos(a) * ln * .35, h * .6, cz - dz * .7 + Math.sin(a) * ln * .35, cx + dx * .7 + Math.cos(a) * ln * .35, h * .6, cz + dz * .7 + Math.sin(a) * ln * .35, cx + Math.cos(a) * ln, h, cz + Math.sin(a) * ln); UV.push(0, 0, 1, 0, 0, .6, 1, .6, .5, 1); for (let k = 0; k < 5; k++) N.push(Math.cos(a), .2, Math.sin(a)); I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4); }
   const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(P, 3)); gg.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); gg.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); gg.setIndex(I);
-  const gm = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .55 }); gm.defines = { USE_UV: '' }; const grass = mk(gg, q.grass, q.grassSpan, 'grass', gm);
+  const gm = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .55 }); gm.defines = { USE_UV: '', BAKEG: '' }; const grass = mk(gg, q.grass, q.grassSpan, 'grass', gm);
   const lg = new T.PlaneGeometry(.105, .09, 2, 1); lg.rotateX(-Math.PI / 2); const lm = new T.MeshStandardMaterial({ map: leafTex, alphaTest: .45, side: T.DoubleSide, roughness: .38 }); const leaves = mk(lg, q.leaves, 44, 'leaf', lm);
   return { group: G, grass, leaves };
 }

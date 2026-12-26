@@ -59,12 +59,14 @@ function balcony(w, d, glazed) {
   else { f.b(-X, X, .12, .92, d - .03, d, 2).b(-X, -X + .03, .12, .92, 0, d, 2).b(X - .03, X, .12, .92, 0, d, 2).b(-X - .02, X + .02, .96, 1.0, d - .05, d + .02, 3); for (const x of [-X + .02, 0, X - .02]) f.b(x - .015, x + .015, 0, .97, d - .03, d, 3); }
   return f;
 }
+// the same balcony from a hundred metres: a dozen triangles
+function balconyFar(w, d, glazed) { const f = new Fit(), X = w / 2, t = glazed ? 2.45 : 0, s = (y0, y1, k) => { f.g(-X, X, y0, y1, d, k); f.q([-X, y0, 0], [-X, y0, d], [-X, y1, d], [-X, y1, 0], [-1, 0, 0], k === 5 ? 1 : k); f.q([X, y0, d], [X, y0, 0], [X, y1, 0], [X, y1, d], [1, 0, 0], k === 5 ? 1 : k); }; s(-.16, .95, 2); if (glazed) { s(.95, t, 5); f.q([-X, t, d], [X, t, d], [X, t, 0], [-X, t, 0], [0, 1, 0], 3); } f.q([-X, -.16, 0], [X, -.16, 0], [X, -.16, d], [-X, -.16, d], [0, -1, 0], 3); return f; }
 const acGeo = () => { const f = new Fit(); f.b(-.4, .4, 0, .55, .12, .42, 0); for (let i = 0; i < 9; i++) f.b(-.36, .10, .06 + i * .05, .075 + i * .05, .42, .428, 3); return f; };
 export const FITS = {
   w2: [winGeo(1.32, 1.42, [.5, .5], { sash: 1 }), lo(1.32, 1.42)], w3: [winGeo(1.92, 1.42, [.3, .4, .3], { sash: 0 }), lo(1.92, 1.42)], w1: [winGeo(.86, 1.30, [1], { trans: .72 }), lo(.86, 1.30)],
   wc: [winGeo(1.02, 1.42, [.5, .5], { casing: 1 }), lo(1.02, 1.42, { casing: 1 })], wg: [winGeo(1.02, 1.42, [.5, .5], { casing: 1, grille: 1 }), lo(1.02, 1.42, { casing: 1 })], ws: [winGeo(1.6, 2.05, [.33, .34, .33], { trans: .66 }), lo(1.6, 2.05)],
   w0: [winGeo(.56, .5, [1], { z: .05 }), null], we: [winGeo(.95, 1.42, [.5, .5], {}), lo(.95, 1.42)],
-  bg: [balcony(2.95, .98, 1), balcony(2.95, .98, 1)], bo: [balcony(2.75, .9, 0), balcony(2.75, .9, 0)], ac: [acGeo(), null],
+  bg: [balcony(2.95, .98, 1), balcony(2.95, .98, 1), balconyFar(2.95, .98, 1)], bo: [balcony(2.75, .9, 0), balcony(2.75, .9, 0), balconyFar(2.75, .9, 0)], ac: [acGeo(), null],
 };
 function fitMaterial() {
   const m = new T.MeshStandardMaterial({ roughness: .5, metalness: 0 }); m.name = 'fit';
@@ -296,12 +298,12 @@ export function buildCity(W, terr, arr, q, scene) {
     put(C.B, true); const n = put(C.N, true), f = put(C.F, false); C.B = C.N = C.F = null; if (n || f) { const s = (n || f).geometry.boundingSphere; fine.push({ n, f, c: s.center, r: s.radius }); } }
   for (const C of fitC.values()) {
     C.c = null;
-    C.hi = []; C.lo = [];
+    C.hi = []; C.lo = []; C.fr = [];
     for (const k in C.f) { const I = C.f[k], mats = new Float32Array(I.length * 16), tn = new Float32Array(I.length * 3), rr = new Float32Array(I.length * 4); I.forEach(([x, h, y, a, t, r, sx, sy], i) => { Q.setFromAxisAngle(UP, a); M.compose(new T.Vector3(x, h, -y), Q, new T.Vector3(sx, sy, 1)); M.toArray(mats, i * 16); tn.set(t, i * 3); rr.set(r, i * 4); }); const aM = new T.InstancedBufferAttribute(mats, 16), aT = new T.InstancedBufferAttribute(tn, 3), aR = new T.InstancedBufferAttribute(rr, 4);
-      geos[k].forEach((g0, li) => { if (!g0) return; const g = new T.BufferGeometry(); for (const a in g0.attributes) g.setAttribute(a, g0.attributes[a]); g.setIndex(g0.index); g.boundingSphere = g0.boundingSphere; g.setAttribute('iT', aT); g.setAttribute('iR', aR); const m = new T.InstancedMesh(g, fmat, I.length); m.instanceMatrix = aM; m.castShadow = k[0] === 'b'; m.receiveShadow = true; m.matrixAutoUpdate = false; m.computeBoundingSphere(); m.visible = li === 1; fitG.add(m); (li ? C.lo : C.hi).push(m); if (!C.c) { C.c = m.boundingSphere.center; C.r = m.boundingSphere.radius; } }); }
+      geos[k].forEach((g0, li) => { if (!g0) return; const g = new T.BufferGeometry(); for (const a in g0.attributes) g.setAttribute(a, g0.attributes[a]); g.setIndex(g0.index); g.boundingSphere = g0.boundingSphere; g.setAttribute('iT', aT); g.setAttribute('iR', aR); const m = new T.InstancedMesh(g, fmat, I.length); m.instanceMatrix = aM; m.castShadow = k[0] === 'b'; m.receiveShadow = true; m.matrixAutoUpdate = false; m.computeBoundingSphere(); m.visible = li === 1; fitG.add(m); if (li === 2) C.fr.push(m); else (li ? C.lo : C.hi).push(m); if (li === 1 && geos[k].length < 3) C.fr.push(m); if (!C.c) { C.c = m.boundingSphere.center; C.r = m.boundingSphere.radius; } }); }
     list.push(C);
   }
-  const lod = (cam, dist) => { for (const o of fine) { const near = o.c.distanceTo(cam) - o.r * .75 < dist * .62; if (o.near === near) continue; o.near = near; if (o.n) o.n.visible = near; if (o.f) o.f.visible = !near; } for (const C of list) { if (!C.c) continue; const near = C.c.distanceTo(cam) - C.r * .7 < dist; if (C.near === near) continue; C.near = near; for (const m of C.hi) m.visible = near; for (const m of C.lo) m.visible = !near; } };
+  const lod = (cam, dist) => { for (const o of fine) { const near = o.c.distanceTo(cam) - o.r * .75 < dist * .62; if (o.near === near) continue; o.near = near; if (o.n) o.n.visible = near; if (o.f) o.f.visible = !near; } for (const C of list) { if (!C.c) continue; const d = C.c.distanceTo(cam) - C.r * .7, near = d < dist ? 0 : d < Math.max(75, dist * .9) ? 1 : 2; if (C.near === near) continue; C.near = near; for (const L of [C.hi, C.lo, C.fr]) for (const m of L) m.visible = false; for (const m of [C.hi, C.lo, C.fr][near]) m.visible = true; } };
   return { school: corner.school, group, fitG, lod, tris, mat, fmat, corner, signals, benches, yards };
 }
 

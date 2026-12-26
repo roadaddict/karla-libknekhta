@@ -68,10 +68,11 @@ export function crowd(D, q, max = 128) {
     }
     if (o.hand) { const i = RHA * 3, k = RHA * 4; o.hand.position.set(P[i], P[i + 1], P[i + 2]); o.hand.quaternion.set(Q[k], Q[k + 1], Q[k + 2], Q[k + 3]); }
   }
+  let order = null; for (const s of sets) for (const e of s) if (e) { e.m.onBeforeShadow = () => { e.g.instanceCount = e.ns; }; e.m.onAfterShadow = () => { e.g.instanceCount = e.n; }; }
   const hue = q.ppl === 2 ? [9, 30] : q.ppl === 1 ? [0, 17] : [0, 8];
-  return { group, all, D,
+  return { group, all, D, mirror(on) { for (const s of sets) for (const e of s) if (e) { e.g.instanceCount = on ? e.nm : e.n; e.m.visible = e.g.instanceCount > 0; } },
     add(id, o) { const w = D.who.findIndex(e => e.id === id); const a = { w, s: 1, ry: 0, px3: 0, py3: 0, pz3: 0, t: Math.random() * 9, t2: Math.random() * 9, mix: 0, look: 0, tint: [0, 1, 0, 1], on: true, ...o }; if (typeof a.clip === 'string') a.clip = D.clips[a.clip]; if (typeof a.clip2 === 'string') a.clip2 = D.clips[a.clip2]; all.push(a); return a; },
-    update(cam, dir, far) { let r = 0; for (const s of sets) for (const e of s) if (e) e.n = 0;
-      for (const o of all) { o.seen = false; if (!o.on || r >= max) continue; const dx = o.px3 - cam.x, dz = o.pz3 - cam.z, d = Math.hypot(dx, dz); if (d > far || (d > 9 && dx * dir.x + dz * dir.z < d * .3)) continue; const lv = d < hue[0] ? 0 : d < hue[1] ? 1 : 2, e = sets[o.w][lv] || sets[o.w][1]; if (e.n >= e.cap) continue; pose(o, r); e.R.setXY(e.n, r, o.w); e.C.setXYZW(e.n, ...o.tint); e.n++; r++; o.seen = true; }
+    update(cam, dir, far) { let r = 0; for (const s of sets) for (const e of s) if (e) e.n = e.ns = e.nm = 0; for (const o of all) o.dd = o.on ? Math.hypot(o.px3 - cam.x, o.pz3 - cam.z) : 1e9; order ||= all.slice(); if (order.length !== all.length) order = all.slice(); order.sort((a, b) => a.dd - b.dd);
+      for (const o of order) { o.seen = false; if (!o.on || r >= max) continue; const dx = o.px3 - cam.x, dz = o.pz3 - cam.z, d = o.dd; if (d > far || (d > 9 && dx * dir.x + dz * dir.z < d * .3)) continue; const lv = d < hue[0] ? 0 : d < hue[1] ? 1 : 2, e = sets[o.w][lv] || sets[o.w][1]; if (e.n >= e.cap) continue; pose(o, r); e.R.setXY(e.n, r, o.w); e.C.setXYZW(e.n, ...o.tint); e.n++; if (d < 42) e.ns = e.n; if (d < 26) e.nm = e.n; r++; o.seen = true; }
       tex.needsUpdate = r > 0; for (const s of sets) for (const e of s) if (e) { e.g.instanceCount = e.n; e.m.visible = e.n > 0; if (e.n) e.R.needsUpdate = e.C.needsUpdate = true; } } };
 }
