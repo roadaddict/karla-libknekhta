@@ -2,7 +2,7 @@
 import * as T from 'three';
 
 export const SUN = new T.Vector3(Math.cos(.868), 0, Math.sin(.868)).multiplyScalar(Math.cos(.227)); SUN.y = Math.sin(.227);   // 13 deg up, south-east, matches the sky photo
-export const U = { time: { value: 0 }, refl: { value: null }, reflVP: { value: new T.Matrix4() }, reflOn: { value: 0 }, wet: { value: 1 }, hero: { value: new T.Vector3() }, noise: { value: null }, cam: { value: new T.Vector3() }, fwd: { value: new T.Vector2(0, 1) } };
+export const U = { time: { value: 0 }, refl: { value: null }, reflVP: { value: new T.Matrix4() }, reflOn: { value: 0 }, wet: { value: 1 }, hero: { value: new T.Vector3() }, noise: { value: null }, cam: { value: new T.Vector3() }, fwd: { value: new T.Vector2(0, 1) }, fr: { value: 0 }, run: { value: new T.Vector4(0, 0, 0, 0) } };
 const f = n => n.toFixed(5), SV = `vec3(${f(SUN.x)},${f(SUN.y)},${f(SUN.z)})`;
 export const HAZE_COOL = 'vec3(.50,.52,.56)', HAZE_WARM = 'vec3(1.95,1.15,.55)';
 
@@ -19,7 +19,11 @@ const C = T.ShaderChunk;
     vec3 sp0 = vDirectionalShadowCoord[0].xyz; float se = max( abs( sp0.x - .5 ), abs( sp0.y - .5 ) ) * 2.;
     float sNear = 1., sFar = 1.;
     if ( se < .99 ) sNear = getShadow( directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, 1., directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0] );
-    if ( se > .80 ) sFar = getShadow( directionalShadowMap[1], directionalLightShadows[1].shadowMapSize, 1., directionalLightShadows[1].shadowBias, directionalLightShadows[1].shadowRadius, vDirectionalShadowCoord[1] );
+    vec4 sc1 = vDirectionalShadowCoord[1];
+    #ifdef SOFTF
+      { float n0 = fract(52.9829189*fract(dot(floor(gl_FragCoord.xy)+uFr*5.588238,vec2(.06711056,.00583715)))); sc1.xy += ( vec2( n0, fract( n0 * 7.13 ) ) - .5 ) * .0075; }   // crowns on cards: a ragged edge of light instead of a ruled line
+    #endif
+    if ( se > .80 ) sFar = getShadow( directionalShadowMap[1], directionalLightShadows[1].shadowMapSize, 1., directionalLightShadows[1].shadowBias, directionalLightShadows[1].shadowRadius, sc1 );
     gShadow = receiveShadow ? mix( sNear, sFar, smoothstep( .82, .98, se ) ) : 1.;
     directLight.color *= gShadow;
   #endif

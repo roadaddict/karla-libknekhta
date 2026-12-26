@@ -22,13 +22,14 @@
 #goal{left:max(20px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));max-width:46vw;font-size:19px;font-weight:600}#dist{color:var(--gold)}
 #toast{left:50%;bottom:21%;transform:translateX(-50%);font-size:20px;font-weight:600;opacity:0!important;white-space:nowrap}.play #toast.on{opacity:1!important}
 #big{inset:0;display:grid;place-content:center;text-align:center;opacity:0!important}.play #big.on{opacity:1!important}#big1{font-size:clamp(42px,8vw,104px);font-weight:700;line-height:1;color:var(--gold)}#big2{font-size:21px}
-#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:max(24px,env(safe-area-inset-top)) max(clamp(20px,5vw,72px),env(safe-area-inset-left)) max(clamp(22px,5vh,56px),env(safe-area-inset-bottom));background:linear-gradient(0deg,#0c0f12e6 0,#0c0f1299 38%,#0c0f1200 70%)}
-h1{margin:0;font-size:clamp(40px,7.4vw,96px);line-height:.98;font-weight:700;text-shadow:var(--sh)}#title p{margin:10px 0 0;max-width:60ch;font-size:18px;color:#e2dccb}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;overflow-y:auto;padding:max(24px,env(safe-area-inset-top)) max(clamp(20px,5vw,72px),env(safe-area-inset-left)) max(clamp(22px,5vh,56px),env(safe-area-inset-bottom));background:linear-gradient(0deg,#0c0f12e6 0,#0c0f1299 38%,#0c0f1200 70%)}
+h1{margin:auto 0 0;font-size:clamp(40px,7.4vw,96px);line-height:.98;font-weight:700;text-shadow:var(--sh)}#title p{margin:10px 0 0;max-width:60ch;font-size:18px;color:#e2dccb}
 .row{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-top:20px}button{font:inherit;color:inherit;cursor:pointer}
 #go{border:0;background:var(--red);font-size:23px;font-weight:600;padding:11px 34px;min-height:52px;border-radius:3px}#go:hover{background:#c41d22}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #fps{position:fixed;left:8px;top:44%;font:600 15px Arial,sans-serif;color:#fff;background:#000a;padding:4px 10px;border-radius:4px;z-index:9;white-space:nowrap}
 .q{display:flex;gap:2px}.q button{background:#0c0f12aa;border:0;padding:9px 15px;min-height:44px;font-size:16px}.q button[aria-pressed=true]{background:#e2dccb;color:#14181b}
-.veh{display:flex;gap:8px;margin-top:18px;max-width:460px}.veh button{flex:1;text-align:left;background:#0c0f12aa;border:2px solid #f4f1e833;border-radius:3px;padding:9px 14px;font-size:15px;line-height:1.2;color:#cfc9b8}.veh b{display:block;font-size:20px;font-weight:600;color:var(--ink)}.veh button[aria-pressed=true]{border-color:var(--gold);background:#3a2c0ecc}
+.veh{display:flex;gap:10px;margin-top:18px;max-width:500px}.veh button{flex:1;min-width:0;text-align:left;background:#0c0f12cc;border:2px solid #f4f1e833;border-radius:4px;padding:0;overflow:hidden;font-size:15px;line-height:1.2;color:#cfc9b8;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.veh img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;filter:saturate(.45) brightness(.62);pointer-events:none}.veh span{display:block;padding:8px 12px 10px}.veh b{display:block;font-size:20px;font-weight:600;color:var(--ink)}.veh button:hover img,.veh button:active img{filter:none}.veh button[aria-pressed=true]{border-color:var(--gold);background:#3a2c0e}.veh button[aria-pressed=true] img{filter:none}
+@media (max-height:560px){h1{font-size:clamp(30px,7vh,44px)}.veh{margin-top:12px}.veh button{display:flex;align-items:center}.veh img{width:104px;flex:none}.veh span{padding:6px 10px}.row{margin-top:12px}}
 #pop{position:fixed;left:0;top:0;opacity:0;pointer-events:none;font-size:27px;font-weight:700;text-shadow:0 2px 3px #000,0 0 10px #000;white-space:nowrap;transition:opacity .25s;z-index:4}#pop.on{opacity:1}#pop.ok{color:#a5e58f}#pop.no{color:#ffb38a}
 .keys{font-size:16px;color:#cfc9b8}.touchonly{display:none}
 #loading{width:min(420px,100%);margin-top:20px}#loading div+div{height:5px;background:#ffffff2b}#bar{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}#loadmsg{font-size:16px;margin-bottom:7px}
@@ -56,14 +57,25 @@ details{margin-top:14px;font-size:14px;color:#cfc9b8;max-width:78ch}summary{curs
   <h1>Карла Либкнехта, 130А</h1>
   <p id="intro">Irkutsk, five past eight, just after the rain. A crate of empty beer bottles rattles behind you. The lads squat in every yard and on the hood of an old Lada, waiting for them. Do the round and be at School №14 before nine.</p>
   <div id="loading"><div id="loadmsg">Starting</div><div><i id="bar"></i></div></div>
-  <div class="veh" id="veh" role="group" aria-label="What to ride"><button id="v-jawa" aria-pressed="true"><b>Jawa</b>with the sidecar</button><button id="v-niva" aria-pressed="false"><b>Niva 2121</b>old, rusty, goes anywhere</button></div>
-  <div class="row"><button id="go" hidden disabled>Start riding</button><div class="q" role="group" aria-label="Graphics"><button id="q-low">Light</button><button id="q-medium">Medium</button><button id="q-high">Full</button></div><div class="q"><button id="q-fps" aria-pressed="false">Frame rate</button></div></div>
+  <div class="veh" id="veh" role="group" aria-label="What to ride"><button id="v-jawa" aria-pressed="true"><img src="img/jawa.webp" width="480" height="270" alt=""><span><b>Jawa</b>with the sidecar</span></button><button id="v-niva" aria-pressed="false"><img src="img/niva.webp" width="480" height="270" alt=""><span><b>Niva 2121</b>old, rusty, goes anywhere</span></button></div>
+  <div class="row"><button id="go" hidden disabled>Start riding</button><div class="q" role="group" aria-label="Graphics"><button id="q-medium">Medium</button><button id="q-high">High</button></div><div class="q"><button id="q-fps" aria-pressed="false">Frame rate</button></div></div>
+  <script>
+  // These work from the first moment, long before the street has loaded; the game reads PICK when it is ready.
+  (function () {
+    var $ = function (i) { return document.getElementById(i); }, put = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } }, V = ['jawa', 'niva'], k = null;
+    try { k = localStorage.getItem('kl130a-v'); } catch (e) { }
+    function pick(v) { window.PICK = v; V.forEach(function (n) { $('v-' + n).setAttribute('aria-pressed', String(n === v)); }); }
+    pick(k === 'niva' ? 'niva' : 'jawa');
+    V.forEach(function (n) { $('v-' + n).addEventListener('click', function () { pick(n); put('kl130a-v', n); }); });
+    ['medium', 'high'].forEach(function (q) { $('q-' + q).addEventListener('click', function () { put('kl130a-q3', q); location.reload(); }); });
+  })();
+  </script>
   <p class="keys">W A S D or arrows to ride, Space handbrake, E throws a bottle, H horn, R back to the road, P pause, M sound, I frame rate</p>
   <p class="touchonly">Left pad steers. Gas, brake and throw are on the right. When Throw turns gold, somebody is ready to catch.</p>
   <details><summary>Map, material and model credits</summary>
   <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL. Terrain: Mapzen / AWS Terrain Tiles. Scanned materials, herbs and sky: <a href="https://polyhaven.com">Poly Haven</a>, CC0.</p>
   <p>Cars, CC BY 4.0, simplified and repainted: Toyota Mark II JZX100 by own.guest; Toyota Chaser TourerV by Swiss_Fox; Toyota Corolla by danieljorge435; Toyota Tercel wagon by Ashkelon; VW Passat B3 and Moskvich 2141 by kuwalol93; VW Passat B2 by xpehik; BMW E34, BMW E30 and GAZ-24 by KrStolorz; Lada 2108 by markdragan; UAZ-452 by egelsky; GAZ-3302 by thehto; PAZ-3205 by oldkestas; Lada Riva 1986 by pinokio21; Lada Niva (1982) by Veisun, rusted.</p>
-  <p>Yard props, CC BY 4.0, simplified: Dumpster2 and Street Garbage by thunderpwn; Old Couch by OliverTriplett; Old Paper &amp; Cardboard Boxes by toomanydemons; Garbage bags by bumstrum; Soviet garage by scinnyfinny; Rusty Soviet Slide by shtran; Pile of firewood by denlog2; Animated Dog by quander; Pigeon 3 by tomkranis. All via Objaverse / Sketchfab. Neucha font, OFL. Rendering: three.js, MIT. Upscaling: AMD FidelityFX Super Resolution 1, MIT.</p>
+  <p>Yard props, CC BY 4.0, simplified: Dumpster2 and Street Garbage by thunderpwn; Old Couch by OliverTriplett; Old Paper &amp; Cardboard Boxes by toomanydemons; Garbage bags by bumstrum; Soviet garage by scinnyfinny; Rusty Soviet Slide by shtran; Pile of firewood by denlog2; Animated Dog by quander; Pigeon 3 by tomkranis. All via Objaverse / Sketchfab. Neucha font, OFL. Rendering: three.js, MIT. Sharpening: from AMD FidelityFX Super Resolution 1, MIT.</p>
   <p>People: <a href="https://github.com/microsoft/Microsoft-Rocketbox">Microsoft Rocketbox</a>, MIT, clothes recoloured. Walking motion: Carnegie Mellon Graphics Lab motion capture database, mocap.cs.cmu.edu, funded by NSF EIA-0196217. Rap from the cars: words and beats written for this game, spoken by the Piper voices denis and dmitri. The mural and the panels on the school are invented, not copies.</p>
   <p>Motorcycle, sidecar, rider, bottles, gopniks, people, trees, yard structures and houses were made for this game.</p></details>
 </main>

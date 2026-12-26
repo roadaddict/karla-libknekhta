@@ -2,7 +2,7 @@
 
 A browser game: Irkutsk, five past eight, just after the rain. A boy on an old red Jawa with a sidecar (or in a rusty Niva) does his round of the yards and has to be at School №14 before nine.
 
-Play: https://roadaddict.github.io/karla-libknekhta-130a/
+Play: https://roadaddict.github.io/karla-libknekhta/
 
 WebGL 2, three.js, no build step. Serve the folder with any static server.
 
