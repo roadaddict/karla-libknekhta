@@ -75,8 +75,8 @@ export async function buildTrees(renderer, W, terr, rest, tex, q) {
   const M = new T.Matrix4(), Q = new T.Quaternion(), UP = V(0, 1, 0), last = V(1e9, 0, 0);
   const update = (cam, near, force) => {
     if (!force && last.distanceTo(cam) < 3) return; last.copy(cam); let n = 0;
-    S.forEach((v, vi) => { const L = []; for (const t of v.all) { t.d = Math.hypot(t.x - cam.x, -t.y - cam.z); if (t.d < near) L.push(t); else { aI.setXYZW(n, t.x, t.h, -t.y, t.r); aB.setXYZW(n, v.iw * 2 * t.s, v.ih * t.s, HU(lt(v.k)) ? t.hue : -1, vi); n++; } } L.sort((a, b) => a.d - b.d); L.forEach((t, i) => { Q.setFromAxisAngle(UP, t.a); M.compose(V(t.x, t.h, -t.y), Q, V(t.s, t.s, t.s)); M.toArray(v.mats.array, i * 16); }); v.b.count = v.f.count = v.nn = L.length; v.mats.needsUpdate = true; v.close = L.filter(t => t.d < 32).length; });
+    S.forEach((v, vi) => { const L = []; for (const t of v.all) { t.d = Math.hypot(t.x - cam.x, -t.y - cam.z); if (t.d < near) L.push(t); else { aI.setXYZW(n, t.x, t.h, -t.y, t.r); aB.setXYZW(n, v.iw * 2 * t.s, v.ih * t.s, HU(lt(v.k)) ? t.hue : -1, vi); n++; } } L.sort((a, b) => a.d - b.d); L.forEach((t, i) => { Q.setFromAxisAngle(UP, t.a); M.compose(V(t.x, t.h, -t.y), Q, V(t.s, t.s, t.s)); M.toArray(v.mats.array, i * 16); }); v.b.count = v.f.count = v.nn = L.length; v.b.visible = v.f.visible = L.length > 0; v.mats.needsUpdate = true; v.close = L.filter(t => t.d < 32).length; });
     ig.instanceCount = n; aI.needsUpdate = aB.needsUpdate = true;
   };
-  return { group, update, S, imp, atlas: at, limit(k) { for (const v of S) v.b.count = v.f.count = k ? v.close : v.nn; } };
+  return { group, update, S, imp, atlas: at, limit(k) { for (const v of S) { v.b.count = v.f.count = k ? v.close : v.nn; v.b.visible = v.f.visible = v.b.count > 0; } } };
 }

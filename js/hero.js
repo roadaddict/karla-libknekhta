@@ -87,6 +87,8 @@ export async function buildHero(base = './', o = {}) {   // o.main: the rider yo
     if (p.g === 'steer') { g.translate(-AXIS_A.x, -AXIS_A.y, -AXIS_A.z); steer.add(m); } else (p.g === 'boy' ? boy : bodyG).add(m);
   }
   }
+  // tank and sidecar in the same paint leave in one call
+  for (const set of [hi, lo]) for (let i = 0; i < set.length; i++) { const a = set[i]; for (let j = set.length - 1; j > i; j--) { const b = set[j]; if (b.parent !== a.parent || b.material !== a.material || b.material.transparent) continue; a.geometry = mergeGeometries([a.geometry, b.geometry]); b.parent.remove(b); set.splice(j, 1); } }
   // the boy: sweater, jeans and trainers from a scanned-look model, seated offline; arms follow the bars
   for (const t of [bmap, bnrm]) if (t) { t.flipY = false; t.anisotropy = 6; t.needsUpdate = true; } bmap.colorSpace = T.SRGBColorSpace; const bm = armSkin(new T.MeshStandardMaterial({ map: bmap, normalMap: bnrm, roughness: .8 }), uSteer); bm.customProgramCacheKey = () => 'boy' + !!bnrm;
   for (const [buf, set] of [[bh || bl, hi], [bufB ? bl : null, lo]]) { if (!buf) continue; const [nv, ni] = new Uint32Array(buf, 0, 2), i16 = new Int16Array(buf, 8, nv * 8), i8 = new Int8Array(buf, 8, nv * 16), u16 = new Uint16Array(buf, 8, nv * 8), P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), A = new Float32Array(nv), X = new Float32Array(nv * 2); for (let i = 0; i < nv; i++) { for (let k = 0; k < 3; k++) { P[i * 3 + k] = i16[i * 8 + k] / 20000; N[i * 3 + k] = i8[i * 16 + 8 + k] / 127; } A[i] = i8[i * 16 + 11] / 127; X[i * 2] = u16[i * 8 + 6] / 65535; X[i * 2 + 1] = u16[i * 8 + 7] / 65535; }

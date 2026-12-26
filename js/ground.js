@@ -19,7 +19,7 @@ export function buildLift(terr, pave, lawn, lot) {
 }
 
 export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot) {
-  const W2 = { pave, lawn, lot }, S = 2.5, n = terr.n, chunks = new T.Group(), cs = 38;
+  const W2 = { pave, lawn, lot }, S = 2.5, n = terr.n, chunks = new T.Group(), cs = 76;
   const mkMat = slab => { const mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }); mat.name = ['ground', 'slab', 'lawn', 'lot'][slab]; if (slab) mat.defines = { ...mat.defines, [['', 'SLAB', 'LAWN', 'LOT'][slab]]: 1 };
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uGD: { value: arr[0] }, uGN: { value: arr[1] }, uM1: { value: M[0] }, uM2: { value: M[1] }, uNoise: U.noise, uRefl: U.refl, uRVP: U.reflVP, uROn: U.reflOn, uTime: U.time });
@@ -130,8 +130,8 @@ export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot) {
     const m = new T.Mesh(g, mat); m.receiveShadow = true; m.castShadow = false; m.matrixAutoUpdate = false; chunks.add(m);
   }
   for (const [pave, kind] of [[W2.pave, 1], [W2.lawn, 2], [W2.lot, 3]]) {   // pavements: a slab standing above the road, sloping down at every crossing
-    const v = pave.v, n = v.length / 3, tile = new Map(), slab = mkMat(kind); for (let t = 0; t < pave.i.length; t += 3) { const a = pave.i[t] * 3, k = ((v[a] + 340) / 110 | 0) * 16 + ((v[a + 1] + 340) / 110 | 0); let q = tile.get(k); if (!q) tile.set(k, q = { m: new Map(), p: [], i: [], d: [] }); for (let j = 0; j < 3; j++) { const s = pave.i[t + j]; let id = q.m.get(s); if (id === undefined) { q.m.set(s, id = q.p.length / 3); const x = v[s * 3], y = v[s * 3 + 1]; q.p.push(x, terr.at(x, y) + v[s * 3 + 2], -y); q.d.push((v[s * 3 + 2] - .012) / .030); } q.i.push(id); } }
-    for (const q of tile.values()) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); if (kind === 3) g.setAttribute('aD', new T.Float32BufferAttribute(q.d, 1)); g.setIndex(q.i); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new T.Mesh(g, slab); m.receiveShadow = true; m.matrixAutoUpdate = false; chunks.add(m); }
+    const v = pave.v, n = v.length / 3, tile = new Map(), slab = mkMat(kind); for (let t = 0; t < pave.i.length; t += 3) { const a = pave.i[t] * 3, k = ((v[a] + 340) / 255 | 0) * 16 + ((v[a + 1] + 340) / 255 | 0); let q = tile.get(k); if (!q) tile.set(k, q = { m: new Map(), p: [], i: [], d: [] }); for (let j = 0; j < 3; j++) { const s = pave.i[t + j]; let id = q.m.get(s); if (id === undefined) { q.m.set(s, id = q.p.length / 3); const x = v[s * 3], y = v[s * 3 + 1]; q.p.push(x, terr.at(x, y) + v[s * 3 + 2], -y); q.d.push((v[s * 3 + 2] - .012) / .030); } q.i.push(id); } }
+    for (const q of tile.values()) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); if (kind === 3) g.setAttribute('aD', new T.Float32BufferAttribute(q.d, 1)); g.setIndex(q.p.length > 196605 ? new T.Uint32BufferAttribute(q.i, 1) : q.i); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new T.Mesh(g, slab); m.receiveShadow = true; m.matrixAutoUpdate = false; chunks.add(m); }
   }
   if (wallLine) {                                        // turf running back from the top of the painted retaining wall
     const P = [], I = [], n = wallLine.length; wallLine.forEach(([x, y], i) => { const a = wallLine[Math.max(0, i - 1)], b = wallLine[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, t = i / (n - 1), H = 1.28 - .55 * Math.max(0, (t - .72) / .28), h0 = terr.at(x, y); for (const [d, k] of [[.05, 0], [1.2, .35], [2.4, .75], [3.9, 1]]) { const X = x + nx * d, Y = y + ny * d, hh = (h0 + H - .03) * (1 - k) + (terr.at(X, Y) + .03) * k; P.push(X, Math.max(hh, terr.at(X, Y) + .015), -Y); } if (i) { const o = i * 4; for (let k = 0; k < 3; k++) I.push(o - 4 + k, o + k, o - 3 + k, o - 3 + k, o + k, o + 1 + k); } });
