@@ -74,7 +74,7 @@ async function boot() {
 
   // ---- sky
   const skyM = new T.Mesh(new T.SphereGeometry(1200, 48, 32), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { t: { value: sky }, hz: { value: new T.Vector3() } }, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: `uniform sampler2D t;varying vec3 d;const vec3 S=vec3(${SUN.toArray().map(v => v.toFixed(5))});void main(){vec3 n=normalize(d);float el=asin(clamp(n.y,-1.,1.))-.1004;float u=atan(n.z,n.x)*.1591549+.5;float vv=(.5-el*.3183099)/.53;vec2 dx=vec2(dFdx(u),dFdx(vv)),dy=vec2(dFdy(u),dFdy(vv));if(abs(dx.x)>.5)dx.x=0.;if(abs(dy.x)>.5)dy.x=0.;vec3 c=textureGrad(t,vec2(u,1.-min(vv,.995)),dx,dy).rgb;c=c*c*6.;float m=max(dot(n,S),0.);c+=vec3(1.,.72,.38)*(pow(m,900.)*9.+smoothstep(.99988,.99994,m)*60.);float k=exp(-max(n.y,0.)*8.);vec3 hz=${HAZE_COOL}+vec3(1.95,1.15,.55)*(pow(m,3.)*.40+pow(m,40.)*.8);hz=mix(hz,vec3(.80,.62,.58),.55*k*(1.-m));c=mix(c,hz,k*.78);gl_FragColor=vec4(c,1.);}` }));
-  skyM.frustumCulled = false; skyM.renderOrder = -1; scene.add(skyM);
+  skyM.frustumCulled = false; skyM.renderOrder = 2; ground.traverse(m => { if (m.isMesh) m.renderOrder = 1; });   // nearest things first, then the ground, the sky only where nothing else is scene.add(skyM);
 
   // ---- sun: light 0 follows the rider, light 1 is baked once for the whole district
   const mkL = (I, sz, ext, dist) => { const l = new T.DirectionalLight(new T.Color(1, .68, .37), I); l.castShadow = true; l.shadow.mapSize.set(sz, sz); Object.assign(l.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: dist }); scene.add(l, l.target); return l; };
