@@ -79,7 +79,7 @@ details{margin-top:14px;font-size:14px;color:#cfc9b8;max-width:78ch}summary{curs
     var W = /[?&]winter/.test(location.search), A = /[?&]autumn/.test(location.search); try { if (!W && !A) W = localStorage.getItem('kl130a-season') === 'winter'; } catch (e) { }
     $('s-winter').setAttribute('aria-pressed', String(W)); $('s-autumn').setAttribute('aria-pressed', String(!W));
     if (W) { $('intro').textContent = 'Irkutsk, 27 December, five past six in the evening, twenty below. Lamps, snow up to the knee, a crate of empty beer bottles in the sidecar. The lads still squat in every yard. Do the round and be home at 130A before seven.'; $('clock').textContent = '18:05'; }
-    ['autumn', 'winter'].forEach(function (n) { $('s-' + n).addEventListener('click', function () { if ((n === 'winter') === W) return; put('kl130a-season', n); var u = location.pathname + '?' + n; try { if (localStorage.getItem('kl130a-season') === n) u = location.pathname; } catch (e) { } location.href = u; }); });
+    ['autumn', 'winter'].forEach(function (n) { $('s-' + n).addEventListener('click', function () { if ((n === 'winter') === W) return; put('kl130a-season', n); var kept = false; try { kept = localStorage.getItem('kl130a-season') === n; } catch (e) { } if (kept && !/[?&](winter|autumn)/.test(location.search)) location.reload(); else location.href = location.pathname + (kept ? '' : '?' + n); }); });
     ['medium', 'high'].forEach(function (q) { $('q-' + q).addEventListener('click', function () { put('kl130a-q3', q); location.reload(); }); });
   })();
   </script>
