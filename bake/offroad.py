@@ -14,7 +14,11 @@ def move(x,y,mar,R,**k):
         if c: return round(float(c[len(c)//2][0]),2),round(float(c[len(c)//2][1]),2)
     return x,y
 T=[(t[0],t[1]) for t in W['trees'] if t[2]!=3]; C=[(c[0],c[1]) for c in W['cars']]
+PIN=[((-3.58,84.89),(-4.15,88.55)),((6.15,55.9),(8.3,44.2)),((-31.13,90.98),(-19.4,97.2))]   # posts whose place is known from the panoramas
 for r in W['poles']:
+    for z in r:
+        for a,b in PIN:
+            if np.hypot(z[0]-a[0],z[1]-a[1])<2.5: z[0],z[1]=b
     for z in r:
         o=(z[0],z[1]); z[0],z[1]=move(*o,.45,4,keep=T,gap=1.)
         if o!=(z[0],z[1]): print('post',o,'->',z[:2])

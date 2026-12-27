@@ -16,7 +16,7 @@ g=np.array([.115,.140,.042])*(1-sh*.7)+np.array([.135,.088,.030])*sh*.7; g=g*(1-
 # crowns
 SG=dict(maple=.26,birch=.17,elm=.20,bush=.5,larch=.16,rowan=.34,apple=.38,spruce=.40,cedar=.30,lilac=.6); T=[];tr=[]
 for x,h,z,s,i in W['tr']:
-    q=W['sp'][i];mn,mx=q['min'],q['max']; y0=max(mn[1],.3 if q['k'] in('bush','lilac') else 1.6); r=max(mx[0]-mn[0],mx[2]-mn[2])/2*.88; T.append([x,h+(y0+mx[1])/2*s,z,r*s,(mx[1]-y0)/2*s,r*s,SG[q['k']]/s])
+    q=W['sp'][i];mn,mx=q['min'],q['max']; y0=max(mn[1],.3 if q['k'] in('bush','lilac') else 1.6); r=max(mx[0]-mn[0],mx[2]-mn[2])/2*.88; T.append([x,h+(y0+mx[1])/2*s,z,r*s,(mx[1]-y0)/2*s,r*s,SG.get(q['k'],SG['maple'])/s])
     if q['k'] not in('bush','lilac'):
         rr=.17*s; p=[(x+rr*np.cos(a),z+rr*np.sin(a)) for a in np.arange(5)*2*np.pi/5]
         for a in range(5): u,v=p[a],p[(a+1)%5]; tr+=[[u[0],h-.3,u[1],v[0],h-.3,v[1],v[0],h+3.5,v[1],.11,.09,.07],[u[0],h-.3,u[1],v[0],h+3.5,v[1],u[0],h+3.5,u[1],.11,.09,.07]]

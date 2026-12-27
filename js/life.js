@@ -9,7 +9,7 @@ import { unpack } from './cars.js';
 const SITES = [
   ['bins', -82.2, -30.2, -.403, 7.5, 0, 7, 1], ['bins', -25.4, 60.4, 1.876, 4.6, 1, 3], ['bins', -5.5, -132.2, .29, 4.8, 2, 4], ['bins', 122, -168.3, -2.79, 4.4, 3, 3], ['heap', -27.6, 47.6, .4, 2.6],
   ['garages', -112, -26, .31, 8], ['crash', 48.13, -61.05, -1.47, 5.5], ['bricks', -69, -43, .2, 3.2], ['under', -67.6, -22.4, .3, 3.2],
-  ['kvass', 1.6, 62.3, 1.88, 3.0], ['babushka', -1.7, 75.4, 2.86, 2.0], ['kiosk', -5.5, 48.7, .30, 3.2], ['wood', -43.6, -20.4, .285, 1.6], ['wood', 63.2, 96.2, 1.36, 1.6], ['pump', -15.9, 11.6, .6, 1.2], ['pump', 57.5, 97.5, 0, 1.2],
+  ['kvass', -.98, 68.98, 1.875, 2.2], ['babushka', -4.02, 79.06, 2.86, 1.6], ['wood', -43.6, -20.4, .285, 1.6], ['wood', 63.2, 96.2, 1.36, 1.6], ['pump', -15.9, 11.6, .6, 1.2], ['pump', 57.5, 97.5, 0, 1.2],
   ['slide', -31.5, -62.5, .5, 3.4],
 ];
 const HALF = s => s[0] === 'bins' ? [s[6] * (s[7] ? 1.75 : 1.42) / 2 + 2, 2.7] : s[0] === 'garages' ? [5, 9.5] : null;
@@ -21,7 +21,7 @@ export function makeRoom(W) {
   W.cars.push([UNDER[1], UNDER[2], UNDER[3], 'riva', 7]);
 }
 // who stands there: [x, y, heading, kind, clip]
-export const LIFE_PEOPLE = (() => { const f = k => SITES.find(s => s[0] === k), P = (s, u, v, a, k, c) => [...at(s, u, v), s[3] + a, k, c], K = f('kvass'), B = f('babushka'), C = f('crash'), U = f('under'), Q = f('kiosk'); return [P(K, 0, -1.25, 1.57, 'lady', 'idleF'), P(K, .2, 1.35, -1.6, 'man', 'idleM3'), P(K, -.75, 1.55, -1.2, 'lady', 'talkF'), P(B, -.85, .1, 0, 'gran', 'idleF'), P(C, -2.6, -2.0, .75, 'man', 'phoneM'), P(C, -3.7, -2.5, .5, 'man', 'talkM'), P(U, 1.4, -2.1, 2.2, 'man', 'talkM'), P(Q, 2.4, .5, 3.1, 'man', 'textM')]; })();
+export const LIFE_PEOPLE = (() => { const f = k => SITES.find(s => s[0] === k), P = (s, u, v, a, k, c) => [...at(s, u, v), s[3] + a, k, c], K = f('kvass'), B = f('babushka'), C = f('crash'), U = f('under'); return [P(K, 0, -1.25, 1.57, 'lady', 'idleF'), P(K, .2, 1.35, -1.6, 'man', 'idleM3'), P(K, -.75, 1.55, -1.2, 'lady', 'talkF'), P(B, -.85, .1, 0, 'gran', 'idleF'), P(C, -2.6, -2.0, .75, 'man', 'phoneM'), P(C, -3.7, -2.5, .5, 'man', 'talkM'), P(U, 1.4, -2.1, 2.2, 'man', 'talkM')]; })();
 
 const GEO = { box: new T.BoxGeometry(1, 1, 1), cyl: new T.CylinderGeometry(1, 1, 1, 18), tube: new T.CylinderGeometry(1, 1, 1, 9), ball: new T.SphereGeometry(1, 14, 9) }, lin = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; }, RUST = [.004, .10, .080, .225], PLANK = [.252, .503, .330, .60];
 export async function buildLife(W, terr, q, cars, mob, rest, base = './') {

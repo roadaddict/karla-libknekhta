@@ -10,6 +10,7 @@ import { GROUND_TEX, buildLift, buildGround, buildMarkings, buildScatter } from 
 import { CITY_TEX, buildCity, buildSigns } from './city.js';
 import { buildTrees } from './trees.js';
 import { buildCars, carCol, clearWay, halfLen, under } from './cars.js';
+import { shopDeck, shopGreen, leafy, at as shopAt } from './shop.js';
 import { buildLife, makeRoom, LIFE_PEOPLE } from './life.js';
 import { buildHero, WHEEL_R } from './hero.js';
 import { buildNiva, NIVA_R } from './niva.js';
@@ -59,7 +60,7 @@ async function boot() {
   const [gA, cA] = await Promise.all([textureArrays(gl, renderer, lightT, GROUND_TEX, touch && !strong ? 512 : 1024, tick, ASTC && (touch && !strong ? 'ground5' : 'ground10')), textureArrays(gl, renderer, Q.dir, CITY_TEX, Q.tex, tick, ASTC && Q.tex === 512 && 'city5')]);
   const [lM, lB, lE, lL, lR, lA, lS, tF, tP, bark, barkB] = await Promise.all([tx(lightT + 'leaf_maple.webp', 1), tx(lightT + 'leaf_birch.webp', 1), tx(lightT + 'leaf_elm.webp', 1), tx(lightT + 'leaf_larch.webp', 1), tx(lightT + 'leaf_rowan.webp', 1), tx(lightT + 'leaf_apple.webp', 1), tx(lightT + 'leaf_spruce.webp', 1), tx(lightT + 'flora.webp', 1), tx(lightT + 'plants.webp', 1), tx(lightT + 'bark_willow_d.jpg', 1, 1), tx(lightT + 'birch_bark.jpg', 1, 1)]);
 
-  buildLift(terr, W.pave, W.lawn, W.lot);
+  buildLift(terr, W.pave, W.lawn, W.lot); shopDeck(terr); for (const t of W.trees) if (t[2] === 10) [t[0], t[1]] = leafy(t[0], t[1]); W.trees.push(...shopGreen(terr));
   const M = [m1, m2], ground = buildGround(terr, M, gA, Q, W.fences.find(f => f.k === 'mural')?.p, W.pave, W.lawn, W.lot); scene.add(ground); const marks = buildMarkings(terr, W.marks, M); scene.add(marks);
   const lc = document.createElement('canvas'); lc.width = lc.height = 64; { const x = lc.getContext('2d'); x.translate(32, 32); x.fillStyle = '#d6a63a'; x.beginPath(); for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, r = 27 * (.55 + .45 * Math.abs(Math.cos(a * 2.5)) * (1 - .15 * Math.sin(a * 13))); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.fill(); x.strokeStyle = '#8a5f20'; x.lineWidth = 2; for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(0, 8); x.lineTo(Math.cos(i * 1.257) * 22, Math.sin(i * 1.257) * 22); x.stroke(); } } const lt = new T.CanvasTexture(lc); lt.colorSpace = T.SRGBColorSpace;
   const scat = buildScatter(terr, M, Q, lt); scene.add(scat.group);
@@ -86,7 +87,7 @@ async function boot() {
   // ---- delivery markers
   const byN = n => W.dele.find(d => d.n === n), route = ['Либкнехта 132', 'Красных Мадьяр 78', 'Красных Мадьяр 57', 'Невского 27', 'дом 130', 'Советская 78', 'Либкнехта 118', 'Европлаза', 'Либкнехта 125', 'Либкнехта 145'].map(byN).filter(Boolean).map(d => ({ ...d, k: d.n }));
   const fix = { 'Европлаза': [9.8, 84.6], 'дом 130': [-22.5, 4.2] }; for (const r of route) if (fix[r.n]) r.p = fix[r.n]; route.find(r => r.k === 'дом 130').n = 'Либкнехта 130';
-  const SCHOOL = { n: 'Школа № 14', p: [212.2, -90], school: 1 }, SHOP = { n: 'Хлеб', p: [-1.6, 70], shop: 1 }, PARK = { n: 'Усадьба Сукачёва', p: [262, 205] };
+  const SCHOOL = { n: 'Школа № 14', p: [212.2, -90], school: 1 }, SHOP = { n: 'Хлеб', p: shopAt(22.6, 5.6), shop: 1 }, PARK = { n: 'Усадьба Сукачёва', p: [262, 205] };
   const mkM = (c, r) => { const g = new T.Mesh(new T.CylinderGeometry(r, r, 1.5, 40, 1, true), new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending, uniforms: { c: { value: new T.Color(c) }, t: U.time }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 c;uniform float t;varying vec2 v;void main(){float a=pow(max(1.-v.y,0.),1.7)*(.55+.12*sin(t*3.))+smoothstep(.05,.0,v.y)*.9;gl_FragColor=vec4(c*a*1.15,1.);}' })); g.visible = false; g.renderOrder = 5; scene.add(g); return g; }, setM = (m, p) => { m.position.set(p[0], terr.on(...p) + .72, -p[1]); m.visible = true; };
   const mk = mkM(0xffb414, 1.7), mkS = mkM(0x37c96a, 1.5); setM(mkS, SHOP.p);
   const tv = buildThrow(terr, scene, cam); const pNode = bottle(); pNode.scale.setScalar(1.75); pNode.children.forEach(m => { m.material = m.material.clone(); m.material.emissive.set(m.material.map ? 0x59503a : 0x9a4a0c); m.material.emissiveIntensity = 1; }); const flying = [];
