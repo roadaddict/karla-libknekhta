@@ -210,3 +210,10 @@ for i in range(hdr['no']):
     save(A,f'o{i}',((1024,'',84),(512,'s/',82)))
 j=json.dumps(hdr,separators=(',',':')).encode(); j+=b' '*(-(len(j)+4)%4); z=lambda n_,d:(open(OUT+'ppl/'+n_,'wb').write(gzip.compress(d,9)),print(n_,len(d),os.path.getsize(OUT+'ppl/'+n_)))
 z('ppl.gz.bin',struct.pack('<I',len(j))+j+blob); z('ppl_h.gz.bin',hi)
+# the finished pictures travel in two bundles (one per quality)
+import re
+def bundle(d,out):
+    f=sorted(x for x in os.listdir(d) if re.match(r'^[bho]\d+(_n)?\.webp$',x)); h={};b=b''
+    for x in f: y=open(d+x,'rb').read(); h[x[:-5]]=[len(b),len(y)]; b+=y; os.remove(d+x)
+    j=json.dumps(h,separators=(',',':')).encode(); open(out,'wb').write(struct.pack('<I',len(j))+j+b)
+bundle(OUT+'ppl/',OUT+'ppl/skins.bin'); bundle(OUT+'ppl/s/',OUT+'ppl/skins_s.bin')

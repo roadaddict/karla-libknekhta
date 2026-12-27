@@ -1,7 +1,7 @@
 // Real people: scanned-look models on a 22-bone skeleton, motion-captured clips, posed on the CPU once per frame and drawn in batches.
 // Models and standing clips: Microsoft Rocketbox (MIT). Walking: CMU motion capture, matched frame by frame (motion.js). Bone matrices of everyone in view go into one float texture.
 import * as T from 'three';
-import { img, NOISE, U } from './core.js';
+import { NOISE, U } from './core.js';
 import { arc } from './ragdoll.js';
 import { motionDB } from './motion.js';
 
@@ -13,13 +13,13 @@ mat4 bone(float j){ int x=int(j+.5)*3,y=int(iR.x+.5); vec4 a=texelFetch(uPose,iv
 mat4 skin(){ mat4 m=bone(aJ.x)*aW.x+bone(aJ.y)*aW.y; if(aW.z>.004)m+=bone(aJ.z)*aW.z+bone(aJ.w)*aW.w; return m; }`;
 const inflate = async u => { const b = await fetch(u).then(r => r.arrayBuffer()), h = new Uint8Array(b, 0, 2); return h[0] === 31 && h[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };
 export async function loadHumans(q) {
-  const full = q.ppl === 2, d = full ? '' : 's/', S = full ? 1024 : 512, [buf, buh] = await Promise.all([inflate('ppl/ppl.gz.bin'), inflate('ppl/ppl_h.gz.bin')]);
+  const full = q.ppl === 2, S = full ? 1024 : 512, [buf, buh, pic] = await Promise.all([inflate('ppl/ppl.gz.bin'), inflate('ppl/ppl_h.gz.bin'), fetch(`ppl/skins${full ? '' : '_s'}.bin`).then(r => r.arrayBuffer())]), pl = new DataView(pic).getUint32(0, true), PI = JSON.parse(new TextDecoder().decode(new Uint8Array(pic, 4, pl)));
   const hl = new DataView(buf).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), off = 4 + hl, nB = H.nb, nH = H.nh, L = nB + nH + H.no, NS = S / 2, NL = nB + nH;
   const arr = (w, L, rg) => { const t = new T.DataArrayTexture(new Uint8Array(w * w * L * (rg ? 2 : 4)), w, w, L); if (rg) t.format = T.RGFormat; else t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = full ? 6 : 3; t.unpackAlignment = 4; return t; };
   // bodies, then heads, then sheets of hair, lashes and headgear, all in one array; normals keep two channels
-  const col = arr(S, L), nrm = arr(NS, NL, 1), cv = new OffscreenCanvas(S, S), cx = cv.getContext('2d', { willReadFrequently: true }), get = async (u, w) => { const im = await img(u); if (cv.width !== w) cv.width = cv.height = w; cx.clearRect(0, 0, w, w); cx.drawImage(im, 0, 0, w, w); im.close(); return cx.getImageData(0, 0, w, w).data; };
-  const nm = i => i < nB ? `b${i}` : i < NL ? `h${i - nB}` : `o${i - NL}`; for (let i = 0; i < L; i++) col.image.data.set(await get(`ppl/${d}${nm(i)}.webp`, S), i * S * S * 4);
-  for (let i = 0; i < NL; i++) { const p = await get(`ppl/${d}${nm(i)}_n.webp`, NS), o = nrm.image.data, b = i * NS * NS * 2; for (let k = 0, e = NS * NS; k < e; k++) { o[b + k * 2] = p[k * 4]; o[b + k * 2 + 1] = p[k * 4 + 1]; } } col.needsUpdate = nrm.needsUpdate = true;
+  const col = arr(S, L), nrm = arr(NS, NL, 1), cv = new OffscreenCanvas(S, S), cx = cv.getContext('2d', { willReadFrequently: true }), get = async (u, w) => { const im = await createImageBitmap(new Blob([new Uint8Array(pic, 4 + pl + PI[u][0], PI[u][1])], { type: 'image/webp' })); if (cv.width !== w) cv.width = cv.height = w; cx.clearRect(0, 0, w, w); cx.drawImage(im, 0, 0, w, w); im.close(); return cx.getImageData(0, 0, w, w).data; };
+  const nm = i => i < nB ? `b${i}` : i < NL ? `h${i - nB}` : `o${i - NL}`; for (let i = 0; i < L; i++) col.image.data.set(await get(nm(i), S), i * S * S * 4);
+  for (let i = 0; i < NL; i++) { const p = await get(nm(i) + '_n', NS), o = nrm.image.data, b = i * NS * NS * 2; for (let k = 0, e = NS * NS; k < e; k++) { o[b + k * 2] = p[k * 4]; o[b + k * 2 + 1] = p[k * 4 + 1]; } } col.needsUpdate = nrm.needsUpdate = true;
   for (const t of [col, nrm]) t.onUpdate = () => { t.image.data = null; t.onUpdate = null; };
   const clips = {}; for (const k in H.clips) { const c = H.clips[k], s = new Int16Array(buf, off + c.o, c.n * NC * 3), f = new Float32Array(c.n * NC * 4); for (let i = 0; i < c.n * NC; i++) { const x = s[i * 3] / 32767, y = s[i * 3 + 1] / 32767, z = s[i * 3 + 2] / 32767; f[i * 4] = x; f[i * 4 + 1] = y; f[i * 4 + 2] = z; f[i * 4 + 3] = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)); } clips[k] = { id: k, q: f, t: Float32Array.from(c.t), n: c.n, fps: c.fps, len: c.n / c.fps, stride: c.stride, once: c.stride < 0, c: c.c, talk: /talk|angry|laugh/i.test(k) }; }
   const cls = {}; for (const k in H.cls) { const c = H.cls[k]; cls[k] = { off: Float32Array.from(c.off.flat()), ib: Float32Array.from(c.rb.flatMap(q => [-q[0], -q[1], -q[2], q[3]])), pb: Float32Array.from(c.pb.flat()) }; }
