@@ -42,6 +42,7 @@ details{margin-top:14px;font-size:14px;color:#cfc9b8;max-width:78ch}summary{curs
 @media(pointer:coarse) and (orientation:landscape){#street{right:50%;transform:translateX(50%);top:auto;bottom:14px;text-align:center}#mapbox{width:150px}}
 @media(max-width:560px){#title p{font-size:16px}#toast{white-space:normal;width:86vw;text-align:center}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#ekey{position:fixed;left:0;top:0;z-index:5;pointer-events:none;color:#fff;font:600 13px/1 system-ui,sans-serif;text-shadow:0 1px 3px #000a;white-space:nowrap}#ekey b{display:inline-block;min-width:26px;padding:6px 0;margin:0 6px 0 -13px;text-align:center;border-radius:6px;background:#f2c14e;color:#23180a;text-shadow:none;box-shadow:0 2px 0 #a87b1c}#ekey[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -70,10 +71,10 @@ details{margin-top:14px;font-size:14px;color:#cfc9b8;max-width:78ch}summary{curs
     ['medium', 'high'].forEach(function (q) { $('q-' + q).addEventListener('click', function () { put('kl130a-q3', q); location.reload(); }); });
   })();
   </script>
-  <p class="keys">W A S D or arrows to ride, Space handbrake, E throws a bottle, H horn, R back to the road, P pause, M sound, I frame rate</p>
+  <p class="keys">W A S D or arrows to ride, Space handbrake (with steering: slide), Q looks back, E throws a bottle, H horn, R back to the road, P pause, M sound, I frame rate</p>
   <p class="touchonly">Left pad steers. Gas, brake and throw are on the right. When Throw turns gold, somebody is ready to catch.</p>
   <details><summary>Map, material and model credits</summary>
-  <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL. Terrain: Mapzen / AWS Terrain Tiles. Scanned materials, herbs and sky: <a href="https://polyhaven.com">Poly Haven</a>, CC0.</p>
+  <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL. Terrain: Mapzen / AWS Terrain Tiles. Scanned materials, herbs and sky: <a href="https://polyhaven.com">Poly Haven</a> and <a href="https://ambientcg.com">ambientCG</a>, CC0.</p>
   <p>Cars, CC BY 4.0, simplified and repainted: Toyota Mark II JZX100 by own.guest; Toyota Chaser TourerV by Swiss_Fox; Toyota Corolla by danieljorge435; Toyota Tercel wagon by Ashkelon; VW Passat B3 and Moskvich 2141 by kuwalol93; VW Passat B2 by xpehik; BMW E34, BMW E30 and GAZ-24 by KrStolorz; Lada 2108 by markdragan; UAZ-452 by egelsky; GAZ-3302 by thehto; PAZ-3205 by oldkestas; Lada Riva 1986 by pinokio21; Lada Niva (1982) by Veisun, rusted.</p>
   <p>Yard props, CC BY 4.0, simplified: Dumpster2 and Street Garbage by thunderpwn; Old Couch by OliverTriplett; Old Paper &amp; Cardboard Boxes by toomanydemons; Garbage bags by bumstrum; Soviet garage by scinnyfinny; Rusty Soviet Slide by shtran; Pile of firewood by denlog2; Animated Dog by quander; Pigeon 3 by tomkranis. All via Objaverse / Sketchfab. Neucha font, OFL. Rendering: three.js, MIT. Sharpening: from AMD FidelityFX Super Resolution 1, MIT.</p>
   <p>People: <a href="https://github.com/microsoft/Microsoft-Rocketbox">Microsoft Rocketbox</a>, MIT, clothes recoloured. Walking motion: Carnegie Mellon Graphics Lab motion capture database, mocap.cs.cmu.edu, funded by NSF EIA-0196217. Rap from the cars: words and beats written for this game, spoken by the Piper voices denis and dmitri. The mural and the panels on the school are invented, not copies. Drivers swear with the <a href="https://opengameart.org/content/russian-swears-male-voice-pack">Russian swears male voice pack</a> by Reactorcore, CC0.</p>
