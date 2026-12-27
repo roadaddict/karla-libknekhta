@@ -20,7 +20,7 @@ export function makeRoom(W) {
   W.cars.push([UNDER[1], UNDER[2], UNDER[3], 'riva', 7]);
 }
 // who stands there: [x, y, heading, kind, clip]
-export const LIFE_PEOPLE = (() => { const f = k => SITES.find(s => s[0] === k), P = (s, u, v, a, k, c) => [...at(s, u, v), s[3] + a, k, c], K = f('kvass'), B = f('babushka'), C = f('crash'), U = f('under'), Q = f('kiosk'); return [P(K, 0, -1.25, 1.57, 'lady', 'idleF'), P(K, .5, 1.75, -1.6, 'man', 'idleM'), P(K, 1.0, 2.6, -1.9, 'lady', 'talkF'), P(B, -.85, .1, 0, 'lady', 'idleF'), P(C, -2.6, 2.5, -.9, 'man', 'phoneM'), P(C, -3.6, 3.2, -.6, 'man', 'talkM'), P(U, 1.4, -2.1, 2.2, 'man', 'talkM'), P(Q, 2.4, .5, 3.1, 'man', 'idleM')]; })();
+export const LIFE_PEOPLE = (() => { const f = k => SITES.find(s => s[0] === k), P = (s, u, v, a, k, c) => [...at(s, u, v), s[3] + a, k, c], K = f('kvass'), B = f('babushka'), C = f('crash'), U = f('under'), Q = f('kiosk'); return [P(K, 0, -1.25, 1.57, 'lady', 'idleF'), P(K, .5, 1.75, -1.6, 'man', 'idleM3'), P(K, 1.0, 2.6, -1.9, 'lady', 'talkF'), P(B, -.85, .1, 0, 'gran', 'idleF'), P(C, -2.6, 2.5, -.9, 'man', 'phoneM'), P(C, -3.6, 3.2, -.6, 'man', 'talkM'), P(U, 1.4, -2.1, 2.2, 'man', 'talkM'), P(Q, 2.4, .5, 3.1, 'man', 'textM')]; })();
 
 const GEO = { box: new T.BoxGeometry(1, 1, 1), cyl: new T.CylinderGeometry(1, 1, 1, 18), tube: new T.CylinderGeometry(1, 1, 1, 9), ball: new T.SphereGeometry(1, 14, 9) }, lin = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; }, RUST = [.004, .10, .080, .225], PLANK = [.252, .503, .330, .60];
 export async function buildLife(W, terr, q, cars, mob, rest, base = './') {
