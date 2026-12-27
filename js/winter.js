@@ -10,6 +10,7 @@ export const DEPTH = /* glsl */`uniform sampler2D uSW,uTK; uniform vec3 uTW;
 vec2 suv(vec2 e){return (e+340.)/1160.;} // smooth over the half-metre texels, else every drift has facets
 float sdep(vec2 e){ vec2 p=suv(e)*2320.-.5,i=floor(p),f=p-i,f2=f*f,f3=f2*f,w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w3=f3/6.,w2=1.-w0-w1-w3,g0=w0+w1,g1=w2+w3; vec2 a=(i+.5-1.+w1/g0)/2320.,b=(i+.5+1.+w3/g1)/2320.;
   float r=g0.y*(g0.x*textureLod(uSW,a,0.).r+g1.x*textureLod(uSW,vec2(b.x,a.y),0.).r)+g1.y*(g0.x*textureLod(uSW,vec2(a.x,b.y),0.).r+g1.x*textureLod(uSW,b,0.).r); return r*r*2.2; }
+float sdl(vec2 e){ float r=textureLod(uSW,suv(e),0.).r; return r*r*2.2; }
 vec2 trk(vec2 e){ vec2 d=abs(e-uTW.xy); return textureLod(uTK,e/${PER.toFixed(1)},0.).rg*step(max(d.x,d.y),uTW.z); }
 float press(float dep,vec2 k){ return -min(dep*.80,.24)*k.r+min(.055,.012+dep*.14)*k.g; }`;
 
@@ -44,8 +45,8 @@ const LOOK = /* glsl */`
   float sc=smoothstep(.60,.64,N3(e*vec2(.9,.13)).r)*.5+smoothstep(.62,.66,N3(e.yx*vec2(.8,.11)+.4).g)*.5; vec3 icec=mix(vec3(.30,.36,.40),vec3(.52,.57,.61),clamp(sc*.8+smoothstep(.5,.8,nC.r)*.6,0.,1.)); c=mix(c,icec,ice); rough=mix(rough,.13+.25*sc,ice);
   float slick=tr*(1.-bare)*smoothstep(.60,.74,nC.g+(nD.g-.5)*.3)*step(.02,wo+.03); rough=mix(rough,.24,slick*.8); c=mix(c,c*.80,slick*.6);
   // relief: drifts from the map, crust and trampling from scans, prints from the track map
-  float q=.34; vec2 g=vec2(sdep(e+vec2(q,0.))-sdep(e-vec2(q,0.)),sdep(e+vec2(0.,q))-sdep(e-vec2(0.,q)))/(2.*q); g*=.9;
-  if(nk>0.){ float t=.055; vec2 a=trk(e+vec2(t,0.)),b=trk(e-vec2(t,0.)),u=trk(e+vec2(0.,t)),v=trk(e-vec2(0.,t)); g+=nk*vec2(press(dep,a)-press(dep,b),press(dep,u)-press(dep,v))/(2.*t)*1.0; }
+  float q=.62; vec2 g=vec2(sdl(e+vec2(q,0.))-sdl(e-vec2(q,0.)),sdl(e+vec2(0.,q))-sdl(e-vec2(0.,q)))/(2.*q); g*=.9;
+  if(nk>.35){ float t=.055; vec2 a=trk(e+vec2(t,0.)),b=trk(e-vec2(t,0.)),u=trk(e+vec2(0.,t)),v=trk(e-vec2(0.,t)); g+=smoothstep(.35,.7,nk)*vec2(press(dep,a)-press(dep,b),press(dep,u)-press(dep,v))/(2.*t)*1.0; }
   vec2 fn=(F1.gb*2.-1.)*.55+(F2.gb*2.-1.)*.75, tn=(W1.gb*2.-1.)*mix(1.0,.55,step(.12,wo))*(.35+.65*nk); vec2 mn=mix(fn,tn*(1.-.6*bare),tr); mn=mix(mn,tn*1.1,tk.r*.7)*(1.-.92*ice)*(1.-.75*slick);
   vec3 wn=normalize(vec3(-g.x-uSlope.x+mn.x*.55,1.,g.y+uSlope.y-mn.y*.55));`;
 const PARS = `${NOISE} ${MASK} ${DEPTH} uniform sampler2D uST; varying vec3 vW; vec2 uSlope; float wRough; vec3 wN; float wSpk;\n`;

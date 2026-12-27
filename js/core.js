@@ -15,14 +15,15 @@ export const LP = { uLG: { value: null }, uLP: { value: null }, uLS: { value: nu
 const LAMPS = /* glsl */`
 uniform highp sampler2D uLG,uLP,uLS; uniform vec4 uHL[4],uHD[4]; uniform vec3 uHC[4];
 vec3 lampSum(vec3 p,vec3 n,out vec3 dM,out vec3 cM){
-  vec3 E=vec3(0.); dM=vec3(0.,1.,0.); cM=vec3(0.); float best=0.;
+  float jt=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 E=vec3(0.); dM=vec3(0.,1.,0.); cM=vec3(0.); float best=0.;
   ivec2 g=clamp(ivec2((vec2(p.x,-p.z)+340.)/8.),ivec2(0),ivec2(144)); vec4 id=texelFetch(uLG,g,0)*255.+.5;
   for(int i=0;i<4;i++){ int k=int(id[i])-1; if(k<0)break; vec4 a=texelFetch(uLP,ivec2(k,0),0),b=texelFetch(uLP,ivec2(k,1),0); vec3 l=a.xyz-p; float hd=length(l.xz),q=hd/a.w; if(q>=1.)continue;
     float d2=dot(l,l),d=sqrt(d2),nl=dot(n,l)/d; if(nl<=-.15)continue; nl=max((nl+.15)/1.15,0.);
-    float u=fract(atan(l.z,-l.x)*.1591549)*512.-.5; int i0=int(floor(u)); float f=u-floor(u); vec2 s0=texelFetch(uLS,ivec2(i0&511,k),0).rg*1.004,s1=texelFetch(uLS,ivec2((i0+1)&511,k),0).rg*1.004; float bi=q-.45/a.w,ti=q-.12/a.w;
+    float u=fract(atan(l.z,-l.x)*.1591549)*512.-.5+(jt-.5)*2.6; int i0=int(floor(u)); float f=u-floor(u); vec2 s0=texelFetch(uLS,ivec2(i0&511,k),0).rg*1.004,s1=texelFetch(uLS,ivec2((i0+1)&511,k),0).rg*1.004; float bi=q-.45/a.w,ti=q-.12/a.w;
     float w=mix(step(bi,s0.r),step(bi,s1.r),smoothstep(.2,.8,f)); if(w<=0.)continue; vec2 tk=vec2(step(ti,s0.g),step(ti,s1.g)); tk=max(tk,vec2(1.-smoothstep(.55,.12,ti-s0.g),1.-smoothstep(.55,.12,ti-s1.g))); w*=.22+.78*mix(tk.x,tk.y,f);
     float at=(1.-q*q)*(1.-q*q)*b.a/(d2+.6), lobe=a.w>20.?smoothstep(-.05,.62,l.y/d):1.; vec3 c=b.rgb*(at*lobe*w); E+=c*nl; float m=c.g*nl; if(m>best){best=m;dM=l/d;cM=c;} }
   for(int i=0;i<4;i++){ vec4 h=uHL[i]; if(h.w<=0.)continue; vec3 l=h.xyz-p; float d2=dot(l,l); if(d2>1600.)continue; float d=sqrt(d2); vec3 q=-l/d; float c=dot(q,uHD[i].xyz),sp=smoothstep(.78,.985,c); if(sp<=0.)continue; float nl=dot(n,l)/d; nl=max((nl+.2)/1.2,0.); vec3 cl=uHC[i]*(h.w*sp*sp*smoothstep(.10,-.02,q.y-uHD[i].y)/(d2*.30+4.)*(1.-d2/1600.)); E+=cl*nl; float m=cl.g*nl; if(m>best){best=m;dM=l/d;cM=cl;} }
+  { vec3 l=uHL[0].xyz-p; float d2=dot(l,l); E+=uHC[0]*(uHL[0].w*.018*(.65+.35*dot(n,l)/sqrt(d2+.01))/(d2+1.2)); }      // the beam comes back from the snow on to the rider
   return E; }`;
 
 const C = T.ShaderChunk;
@@ -108,7 +109,7 @@ vec3 bakedLight( vec3 n, vec3 vd ){
   #ifdef NIGHT
     // blue hour: what is left of the sky, and lamplight thrown back up by the snow
     vec3 lb=texture2D(uLB,(vec2(wp.x,-wp.z)+340.)/1160.).rgb; lb*=lb*4.; float hg=max(wp.y-texture(uBT,(vec2(wp.x,-wp.z)+341.25)/1162.5).r,0.);
-    vec3 bn=lb*(.42-.34*wn.y)*exp(-hg*.10)+lb*.05; gBounce=bn*.5+vec3(.008,.011,.017); return vec3(.128,.158,.225)*E*(.82+.33*wn.y)+bn;
+    vec3 bn=lb*(.42-.34*wn.y)*exp(-hg*.10)+lb*.05; gBounce=bn*.5+vec3(.008,.011,.017); return vec3(.165,.196,.268)*E*(.82+.33*wn.y)+bn;
   #endif
   return tint*E+bo*max(.25,1.+by*wn.y-.45*dot(d.xz,wn.xz));
 }

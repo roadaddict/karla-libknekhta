@@ -122,7 +122,7 @@ function cityMaterial(arr) {
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=fl>2.5&&fl<3.5?.35:0.;')
       .replace('#include <normal_fragment_maps>', /* glsl */`{ vec3 dp1=dFdx(-vViewPosition),dp2=dFdy(-vViewPosition); vec2 du1=dFdx(vS),du2=dFdy(vS); vec3 r1=cross(dp2,normal),r2=cross(normal,dp1); vec3 tt=r1*du1.x+r2*du2.x,bb=r1*du1.y+r2*du2.y; float im=inversesqrt(max(max(dot(tt,tt),dot(bb,bb)),1e-12)); vec2 n2=(gNt.rg*2.-1.)*1.1*(1.-gGl); normal=normalize(tt*im*n2.x+bb*im*n2.y+normal); if(gGl>.5)normal=normalize(normal+vec3((vec2(fract(vL.y*13.1),fract(vL.y*29.7))-.5)*.035+(N3(vS*.05+vL.y).rg-.5)*.02,0.)); }`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif(gGl>.5)material.specularColor=vec3(.16);')
-      .replace('#include <emissivemap_fragment>', WINTER ? 'if(gGl>.5&&fract(vL.y*9.73)>.70){ float sh=.45+.55*smoothstep(-.9,.6,vC.y); totalEmissiveRadiance+=mix(vec3(1.,.74,.42),vec3(.86,.95,1.),step(.6,fract(vL.y*3.31)))*(.30+.30*N3(vS*.9).g)*sh; }' : '')
+      .replace('#include <emissivemap_fragment>', WINTER ? 'if(gGl>.5&&fract(vL.y*9.73)>.70){ float sh=.45+.55*smoothstep(-.9,.6,vC.y); totalEmissiveRadiance+=mix(vec3(1.,.74,.42),vec3(.86,.95,1.),step(.6,fract(vL.y*3.31)))*(.20+.26*smoothstep(-.6,.9,vC.y)+.08*fract(vL.y*17.7))*sh; }' : '')
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#ifdef USE_ENVMAP\nradiance*=gGl>.5?.6:.8;\n#endif');
   };
   return m;
