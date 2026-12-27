@@ -46,7 +46,8 @@ const tl = new T.TextureLoader(), tx = async (u, srgb, rep, an = 4) => { const t
 const data = t => { t.colorSpace = T.NoColorSpace; t.flipY = false; t.needsUpdate = true; return t; };
 
 const G = { ready: false, run: false, t: 0, clock: 8 * 60 + 5, cash: 0, hp: 100, papers: 12, step: 0, done: false, msg: '' };
-const S = { x: -6.4, y: -20.6, h: 2.06, v: 0, steer: 0, spin: 0, bump: 0, shake: 0, hurt: 0 };
+// the round starts in the yard of 130A, facing out to Karla Libknekhta street
+const HOME = [-11.2, -12.0, -1.07], S = { x: HOME[0], y: HOME[1], h: HOME[2], v: 0, steer: 0, spin: 0, bump: 0, shake: 0, hurt: 0 };
 window.G = G; window.S = S;
 
 async function boot() {
@@ -83,8 +84,8 @@ async function boot() {
   const mid = new T.Vector3(40, 22, -40); sunF.target.position.copy(mid); sunF.position.copy(mid).addScaledVector(SUN, 700); sunF.updateMatrixWorld(); sunF.target.updateMatrixWorld();
 
   // ---- delivery markers
-  const byN = n => W.dele.find(d => d.n === n), route = ['дом 130', 'Советская 78', 'Невского 27', 'Красных Мадьяр 57', 'Либкнехта 132', 'Красных Мадьяр 78', 'Либкнехта 145', 'Либкнехта 125', 'Европлаза', 'Либкнехта 118'].map(byN).filter(Boolean).map(d => ({ ...d, k: d.n }));
-  const fix = { 'Европлаза': [9.8, 84.6], 'дом 130': [-22.5, 4.2] }; for (const r of route) if (fix[r.n]) r.p = fix[r.n]; route[0].n = 'Либкнехта 130';
+  const byN = n => W.dele.find(d => d.n === n), route = ['Либкнехта 132', 'Красных Мадьяр 78', 'Красных Мадьяр 57', 'Невского 27', 'дом 130', 'Советская 78', 'Либкнехта 118', 'Европлаза', 'Либкнехта 125', 'Либкнехта 145'].map(byN).filter(Boolean).map(d => ({ ...d, k: d.n }));
+  const fix = { 'Европлаза': [9.8, 84.6], 'дом 130': [-22.5, 4.2] }; for (const r of route) if (fix[r.n]) r.p = fix[r.n]; route.find(r => r.k === 'дом 130').n = 'Либкнехта 130';
   const SCHOOL = { n: 'Школа № 14', p: [212.2, -90], school: 1 }, SHOP = { n: 'Хлеб', p: [-1.6, 70], shop: 1 }, PARK = { n: 'Усадьба Сукачёва', p: [262, 205] };
   const mkM = (c, r) => { const g = new T.Mesh(new T.CylinderGeometry(r, r, 1.5, 40, 1, true), new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending, uniforms: { c: { value: new T.Color(c) }, t: U.time }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 c;uniform float t;varying vec2 v;void main(){float a=pow(max(1.-v.y,0.),1.7)*(.55+.12*sin(t*3.))+smoothstep(.05,.0,v.y)*.9;gl_FragColor=vec4(c*a*1.15,1.);}' })); g.visible = false; g.renderOrder = 5; scene.add(g); return g; }, setM = (m, p) => { m.position.set(p[0], terr.on(...p) + .72, -p[1]); m.visible = true; };
   const mk = mkM(0xffb414, 1.7), mkS = mkM(0x37c96a, 1.5); setM(mkS, SHOP.p);
@@ -176,7 +177,7 @@ async function boot() {
   }
   const YARD = [-17, -35.5];
   function reset() { S.v = 0; let best = null; for (const l of W.roads) if (l.h !== 'foot') for (const p of l.p) { const d = Math.hypot(p[0] - S.x, p[1] - S.y); if ((!best || d < best.d) && !solid(...p) && Math.abs(p[0]) < 330 && Math.abs(p[1]) < 330) best = { d, p }; } if (best) { S.x = best.p[0]; S.y = best.p[1]; camera(0, 1); } }
-  const hurt = (n) => { n *= V.hurt * .62; S.healT = 0; G.hp = Math.max(0, G.hp - n); S.hurt = Math.min(1, .35 + n / 30); S.shake = .25; sound.hit(n); if (G.hp <= 0) { hud.big('WIPED OUT', 'The nurse patched you up. That cost 60 ₽'); G.cash = Math.max(0, G.cash - 60); G.hp = 100; S.x = -6.4; S.y = -20.6; S.h = 2.06; S.v = 0; camera(0, 1); } };
+  const hurt = (n) => { n *= V.hurt * .62; S.healT = 0; G.hp = Math.max(0, G.hp - n); S.hurt = Math.min(1, .35 + n / 30); S.shake = .25; sound.hit(n); if (G.hp <= 0) { hud.big('WIPED OUT', 'The nurse patched you up. That cost 60 ₽'); G.cash = Math.max(0, G.cash - 60); G.hp = 100; [S.x, S.y, S.h] = HOME; S.v = 0; camera(0, 1); } };
 
   people.wall = solid; people.onHit = v => sound.hit(v * .8);
   function physics(dt) {
