@@ -4,8 +4,12 @@ import { buildSchool } from './school.js';
 import { buildShop } from './shop.js';
 import { buildSouth } from './south.js';
 import { buildNorth } from './north.js';
+import { buildEast, buildEastFar } from './east.js';
 import { buildKm } from './km.js';
 import { buildKinder } from './kinder.js';
+import { buildWest } from './west.js';
+import { buildTank } from './tank.js';
+import { buildS103 } from './s103.js';
 
 export function buildCorner({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, fit }) {
   const solids = [], by = id => W.bld.find(b => b.id === id), mtl = L.CORR + F.METAL;
@@ -24,8 +28,11 @@ export function buildCorner({ W, terr, B0, quad, box, rod, lin, L, F, sign, grou
   // ================= Sovetskaya 80: the red shop on its terrace, after the panoramas of September 2010
   buildShop({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, solids, wall, rail, mtl });
   buildKm({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, solids, wall, rail, mtl });
+  buildWest({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, solids, wall, mtl });
   // ================= Karla Libknekhta north of the crossing, as in 2006-2010
   buildNorth({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, solids, wall, rail, mtl });
+  // ================= Sovetskaya east to the tank crossing
+  buildEast({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, solids, wall, rail, mtl }); buildEastFar({ W, terr, lin, L, F, sign, solids, wall });
   // ================= Sovetskaya 33: the round grey stone podium with ELIS, the dark ground floor of the tower
   if (by('680655917')) { const b = by('680655917'), P0 = [[-73.4, 111.2], [-60, 115.1], [-49.6, 118.1], [-45.6, 119.9], [-42.7, 122.3], [-41.0, 125.2], [-40.6, 128.2], [-41.2, 130.6]], cv = new T.CatmullRomCurve3(P0.map(q => new T.Vector3(q[0], 0, q[1])), false, 'centripetal'), n = 46, pt = cv.getSpacedPoints(n).map(v => [v.x, v.z]), g = Math.min(...pt.map(q => terr.on(...q))) + .15, st = lin('#8c8b86'), sk = lin('#6e6d69'), cap = lin('#a7a6a0');
     for (let i = 0; i < n; i++) { const w = wall(pt[i], pt[i + 1]), l = w.len; w.face(0, l, g - 1.2, g + .55, .02, L.GPL, sk, 2.4); w.face(0, l, g + 2.95, g + 4.15, 0, L.TILE, st, 2.2); w.face(0, l, g + 6.15, g + 8.0, 0, L.TILE, st, 2.2); w.slab(-.02, l + .02, g + 8.0, g + 8.12, -.35, .1, L.CL, cap, 3); for (const [h0, h1] of [[.55, 2.95], [4.15, 6.15]]) w.glaze(0, l, g + h0, g + h1, -.10, 1, 2, '#e3e3df', '#27343a', .06); w.slab(-.02, l + .02, g + 4.05, g + 4.17, -.12, .08, L.CL, cap, 3); w.slab(-.02, l + .02, g + .5, g + .6, -.12, .10, L.CL, cap, 3); }
@@ -88,6 +95,8 @@ export function buildCorner({ W, terr, B0, quad, box, rod, lin, L, F, sign, grou
   const w0 = [], tie = (a, b, sag = .5) => { let q = null; for (let i = 0; i <= 10; i++) { const t = i / 10, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, -(a[2] + (b[2] - a[2]) * t)]; if (q) w0.push(...q, ...p); q = p; } }, Z = terr.at(-7, 105), PT = [[-21.5, 95.5], [-27, 114.8], [8.5, 119.5], [7.2, 99], [-16, 128], [-9.5, 94]]; for (let i = 0; i < PT.length; i++) for (let j = i + 1; j < PT.length; j++) if ((i + j) % 2) for (let k = 0; k < 1; k++) tie([PT[i][0], Z + 7.2 + (i * 7 + k * 5) % 5 * .35, PT[i][1]], [PT[j][0], Z + 7.1 + (j * 5 + k * 3) % 5 * .4, PT[j][1]], .35 + ((i + j + k) % 3) * .25);
   for (const [x0, y0, x1, y1] of [[-60, 94, 45, 119], [-60, 95.2, 45, 120.2], [-60, 99, 45, 124], [-60, 100.2, 45, 125.2], [-33, 168, 20, 42], [-31.5, 168, 21.5, 42]]) tie([x0, terr.at(x0, y0) + 6.1, y0], [x1, terr.at(x1, y1) + 6.1, y1], .25); { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(w0, 3)); const l = new T.LineSegments(g, new T.LineBasicMaterial({ color: 0x15161a, transparent: true, opacity: .8 })); l.frustumCulled = false; group.add(l); }
   buildKinder({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, wall, mtl, fit, solids });
+  buildTank({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, solids, mtl });
+  buildS103({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, fit, solids, wall, rail, mtl });
   const school = buildSchool({ W, terr, B0, quad, box, rod, lin, L, F, sign, by, wall, rail, mtl, put, fit, solids }); if (school) beds.push(...school.beds);
   return { solids, beds, mast, school };
 }

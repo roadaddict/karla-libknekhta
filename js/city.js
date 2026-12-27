@@ -3,11 +3,11 @@ import * as T from 'three';
 import { buildCorner } from './corner.js';
 import { southMap } from './south.js';
 import { buildYards } from './yards.js';
-import { U, NOISE, SUN } from './core.js';
+import { U, NOISE, SUN, WINTER } from './core.js';
 
-export const CITY_TEX = ['concrete_wall_006', 'concrete_wall_008', 'large_red_bricks', 'brown_planks_05', 'weathered_plank_siding', 'corrugated_iron', 'rectangular_facade_tiles', 'concrete_tile_facade', 'brown_planks_03', 'plastered_wall_04', 'grey_plaster_02', 'worn_corrugated_iron', 'gravel_embedded_concrete', 'concrete_wall_007'];
+export const CITY_TEX = ['concrete_wall_006', 'concrete_wall_008', 'red_brick', 'brown_planks_05', 'weathered_plank_siding', 'corrugated_iron', 'rectangular_facade_tiles', 'concrete_tile_facade', 'brown_planks_03', 'plastered_wall_04', 'grey_plaster_02', 'worn_corrugated_iron', 'gravel_embedded_concrete', 'concrete_wall_007'];
 const L = { CD: 0, CL: 1, BRICK: 2, CLAP: 3, LOG: 4, CORR: 5, TILE: 6, COMP: 7, PLANK: 8, PLAST: 9, GPL: 10, RUST: 11, PEB: 12, FORM: 13 };
-const HAND = new Set(['671195389', '655517231', '130102081', '130102089']);          // drawn by hand in their own modules
+const HAND = new Set(['671195389', '655517231', '130102081', '130102089', '81162970', '650391594', '650391595', '81163006', '81162941', '81162935', '81162963', '81162971', '81162929', '120402182', 's103_pavilion']);          // drawn by hand in their own modules
 const F_SEAM = 32, F_GLASS = 64, F_METAL = 96, F_COURSE = 128, F_GRID = 160;
 const lin = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; };
 const hsh = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -78,13 +78,13 @@ function fitMaterial() {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aK;attribute vec3 iT;attribute vec4 iR;varying float vK;varying vec3 vT;varying vec4 vR;varying vec2 vQ;varying vec3 vTV,vWP;')
       .replace('#include <project_vertex>', `#include <project_vertex>\nvK=aK;vT=iT;vR=iR;vQ=uv;{mat3 im=mat3(instanceMatrix);vec4 wp=instanceMatrix*vec4(position,1.);vWP=wp.xyz;vec3 d=cameraPosition-wp.xyz;vTV=vec3(dot(d,normalize(im[0])),dot(d,vec3(0.,1.,0.)),dot(d,normalize(im[2])));}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE} varying float vK;varying vec3 vT;varying vec4 vR;varying vec2 vQ;varying vec3 vTV,vWP;float gG;vec3 gE;
-      vec3 room(vec2 q,vec4 r,out float lit){ vec3 tv=normalize(vTV); vec2 p=q-tv.xy/max(tv.z,.18)*vec2(.12,.13); lit=step(.93,r.x); vec3 dk=mix(vec3(.010,.012,.014),vec3(.045,.036,.028),smoothstep(.2,1.,p.y))*(.7+r.y); vec3 c=dk;
+      vec3 room(vec2 q,vec4 r,out float lit){ vec3 tv=normalize(vTV); vec2 p=q-tv.xy/max(tv.z,.18)*vec2(.12,.13); lit=${WINTER ? 'step(r.x,.46)' : 'step(.93,r.x)'}; vec3 dk=mix(vec3(.010,.012,.014),vec3(.045,.036,.028),smoothstep(.2,1.,p.y))*(.7+r.y); vec3 c=dk;
         float w=.10+.30*r.z; float s=smoothstep(w+.015,w-.015,min(p.x,1.-p.x)); float fold=.62+.38*sin(p.x*95.+sin(p.y*5.)*1.5); vec3 cc=mix(vec3(.40,.38,.33),r.y<.33?vec3(.34,.23,.12):r.y<.66?vec3(.17,.23,.20):vec3(.42,.36,.30),step(.35,r.w));
         if(r.w>.22) c=mix(c,cc*fold,s*.92); if(r.z>.48){float l=(.5+.5*sin(p.x*120.))*.25+.55;c=mix(c,vec3(.44,.44,.42)*l,.62*step(.03,p.y));} if(r.y>.8){c=mix(c,vec3(.40,.39,.36)*(.6+.4*step(.35,fract(p.y*17.))),.8*step(r.x*.5,p.y));}
         float pl=smoothstep(.10,.07,length((p-vec2(.25+.5*r.x,.12))*vec2(1.,1.25)))+smoothstep(.07,.04,length((p-vec2(.35+.5*r.w,.09))*vec2(1.,1.1))); if(r.w<.45)c=mix(c,vec3(.03,.07,.02),min(pl,1.)*.9); return c; }`)
       .replace('#include <color_fragment>', /* glsl */`gG=0.;gE=vec3(0.);vec3 nz=N3(vWP.xz*.21+vWP.y*.37);float pn=vR.x*17.;
         if(vK<.5||vK>5.5){diffuseColor.rgb=mix(vec3(.62,.62,.60),vec3(.20,.125,.07),step(.80,vR.y))*(.72+.4*nz.g);}
-        else if(vK<1.5||vK>4.5){ float lit; vec2 q=vQ; diffuseColor.rgb=room(q,vR,lit); gG=1.; if(lit>.5)gE=diffuseColor.rgb*vec3(3.4,1.9,.85)+vec3(.22,.12,.045);
+        else if(vK<1.5||vK>4.5){ float lit; vec2 q=vQ; diffuseColor.rgb=room(q,vR,lit); gG=1.; ${WINTER ? 'if(lit>.5){ vec3 lc=vR.y<.55?vec3(1.,.62,.27):vR.y<.80?vec3(1.,.74,.42):vR.y<.92?vec3(.92,.96,.82):vec3(.35,.5,1.); gE=(diffuseColor.rgb*2.3+vec3(.10))*lc*(.55+.75*vR.z); } diffuseColor.rgb*=.35;' : 'if(lit>.5)gE=diffuseColor.rgb*vec3(3.4,1.9,.85)+vec3(.22,.12,.045);'}
           if(vK>4.5){ float fr=max(max(smoothstep(.06,.045,q.x),smoothstep(.94,.955,q.x)),max(smoothstep(.05,.035,q.y),max(smoothstep(.95,.965,q.y),smoothstep(.04,.028,abs(q.x-.5))))); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.56),vec3(.18,.11,.06),step(.80,vR.y)),fr); gG=1.-fr; gE*=gG; } }
         else if(vK<2.5){float pl=fract(vQ.x*18.);diffuseColor.rgb=vT*(.70+.45*nz.g)*(vR.z>.5?mix(.6,1.,smoothstep(.0,.10,pl)):1.);}
         else if(vK<3.5){diffuseColor.rgb=mix(vec3(.10,.10,.10),vec3(.20,.13,.09),smoothstep(.5,.8,nz.g));}
@@ -99,11 +99,11 @@ function fitMaterial() {
 function cityMaterial(arr) {
   const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.name = 'city';
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uCD: { value: arr[0] }, uCN: { value: arr[1] }, uNoise: U.noise });
+    Object.assign(s.uniforms, { uCD: { value: arr[0] }, uCN: { value: arr[1] }, uNoise: U.noise, uWR: U.wall });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aT,aC;attribute vec2 aL;varying vec3 vT,vW;varying vec4 vC;varying vec2 vS;flat varying vec2 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT=aT.rgb*aT.rgb;vC=aC;vL=aL;vS=uv;vW=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray uCD,uCN;${NOISE}varying vec3 vT,vW;varying vec4 vC;varying vec2 vS;flat varying vec2 vL;float gGl;vec3 gNt;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray uCD,uCN;uniform sampler2D uWR;${NOISE}varying vec3 vT,vW;varying vec4 vC;varying vec2 vS;flat varying vec2 vL;float gGl;vec3 gNt;`)
       .replace('#include <map_fragment>', /* glsl */`
-        float fl=floor(vL.x/32.+.01),ly=vL.x-fl*32.; vec3 tx=texture(uCD,vec3(vS,ly)).rgb,mn=textureLod(uCD,vec3(.5,.5,ly),9.).rgb; vec3 nr=texture(uCN,vec3(vS,ly)).rgb; gNt=nr; gGl=0.;
+        float fl=floor(vL.x/32.+.01),ly=vL.x-fl*32.; vec2 su=ly>1.5&&ly<2.5?vS*vec2(.72,.72):vS; vec3 tx=texture(uCD,vec3(su,ly)).rgb,mn=textureLod(uCD,vec3(.5,.5,ly),9.).rgb; vec3 nr=texture(uCN,vec3(su,ly)).rgb; gNt=nr; gGl=0.;
         vec3 c=tx/max(mn,vec3(.004))*vT; c=mix(c,vec3(dot(c,vec3(.333))),.0);
         vec2 wp=vec2(vW.x+vW.z,vW.y); vec3 z1=N3(wp*vec2(.030,.022)+vL.y),z2=N3(wp*vec2(.55,.035)+vL.y*3.),z3=N3(wp*.23);
         c*=.80+.42*z1.g; c*=mix(1.,fl<.5?.86:.72,smoothstep(.52,.80,z2.g)*step(abs(normalize(cross(dFdx(vW),dFdy(vW))).y),.5));
@@ -111,11 +111,18 @@ function cityMaterial(arr) {
         if(fl>4.5){ vec2 g=vec2(vS.x,vS.y*2.),q=abs(fract(g)-.5),wd=fwidth(g); float j=max(smoothstep(.488-wd.x,.494,q.x),smoothstep(.482-wd.y,.488,q.y)); c*=(.93+.12*fract(sin(dot(floor(g),vec2(12.9,78.2)))*437.)); c=mix(c,vec3(.10),j*.6); }
         if(fl>3.5&&fl<4.5){ float k=fract(vW.y/3.); c*=1.-.15*smoothstep(.95,1.,k); }
         if(fl>1.5&&fl<2.5){ vec2 d=vC.zw-abs(vC.xy); float sm=min(d.x,d.y); float fr=smoothstep(.055,.035,sm); gGl=1.-fr; c=mix(vT*(.35+.9*fract(vL.y*5.7)),vec3(.24,.25,.26),fr); }
+        // years of weather: stains, rain runs under every ledge, blooms on brick, splashed earth and damp along the foot
+        { vec3 gn=normalize(cross(dFdx(vW),dFdy(vW))); float up=abs(gn.y),k=(1.-smoothstep(.35,.7,up))*(1.-gGl)*(fl>2.5&&fl<3.5?.45:1.); vec2 h2=normalize(vec2(-gn.z,gn.x)+1e-5); float u=dot(vW.xz,h2); vec3 w=texture(uWR,vec2(u,-vW.y)/9.).rgb,w2=texture(uWR,vec2(u,-vW.y)/23.7+.37).rgb; float ln=dot(c,vec3(.3,.6,.1));
+          float st=mix(w.r,w2.r,.5); c*=mix(1.,.58+.86*st,k); c=mix(c,vec3(ln)*vec3(1.05,1.,.92),k*smoothstep(.5,.15,st)*.35); c*=1.-k*min(1.,w.g*.62+w2.g*.40)*(.35+.9*z1.b);
+          if(ly>1.5&&ly<2.5){ c=mix(c,vec3(.40,.37,.33),k*w.b*.38); c*=mix(1.,.80+.40*fract(sin(dot(floor(vec2(su.x*5.6+.5*mod(floor(su.y*20.),2.),su.y*20.)),vec2(12.99,78.23)))*4375.5),.55*(1.-smoothstep(.02,.12,fwidth(su.y)))); }
+          else c=mix(c,c*vec3(.62,.60,.55),k*w.b*.55);
+          float ft=vW.y-texture(uBT,(vec2(vW.x,-vW.z)+341.25)/1162.5).r; float sp=k*smoothstep(.95,.05,ft+(z3.g-.5)*.8)*step(-.6,ft); c=mix(c,c*vec3(.66,.58,.48),sp*.75); c=mix(c,vec3(.040,.052,.020)*(.6+z3.r),k*smoothstep(.42,.05,ft+(z3.b-.5)*.5)*smoothstep(.45,.62,z1.r)*.55); }
         diffuseColor.rgb*=c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(clamp(nr.b*.92,.2,1.),.05,gGl); if(fl>2.5&&fl<3.5)roughnessFactor=clamp(nr.b*.75,.30,.8);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=fl>2.5&&fl<3.5?.35:0.;')
       .replace('#include <normal_fragment_maps>', /* glsl */`{ vec3 dp1=dFdx(-vViewPosition),dp2=dFdy(-vViewPosition); vec2 du1=dFdx(vS),du2=dFdy(vS); vec3 r1=cross(dp2,normal),r2=cross(normal,dp1); vec3 tt=r1*du1.x+r2*du2.x,bb=r1*du1.y+r2*du2.y; float im=inversesqrt(max(max(dot(tt,tt),dot(bb,bb)),1e-12)); vec2 n2=(gNt.rg*2.-1.)*1.1*(1.-gGl); normal=normalize(tt*im*n2.x+bb*im*n2.y+normal); if(gGl>.5)normal=normalize(normal+vec3((vec2(fract(vL.y*13.1),fract(vL.y*29.7))-.5)*.035+(N3(vS*.05+vL.y).rg-.5)*.02,0.)); }`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif(gGl>.5)material.specularColor=vec3(.16);')
+      .replace('#include <emissivemap_fragment>', WINTER ? 'if(gGl>.5&&fract(vL.y*9.73)>.70){ float sh=.45+.55*smoothstep(-.9,.6,vC.y); totalEmissiveRadiance+=mix(vec3(1.,.74,.42),vec3(.86,.95,1.),step(.6,fract(vL.y*3.31)))*(.30+.30*N3(vS*.9).g)*sh; }' : '')
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#ifdef USE_ENVMAP\nradiance*=gGl>.5?.6:.8;\n#endif');
   };
   return m;
@@ -197,7 +204,7 @@ export function buildCity(W, terr, arr, q, scene) {
         if (detail) { face(u0, u1, h0, s0, 0, ll, t, cell, hs); face(u0, u1, s1, h1, 0, ll, t, cell, hs); face(u0, a0, s0, s1, 0, ll, t, cell, hs); face(a1, u1, s0, s1, 0, ll, t, cell, hs); reveal(a0, a1, s0, s1, t.map(v => v * 1.1)); }
         else face(u0, u1, h0, h1, -.20, ll, t, cell, hs);
         const p = P(uc), rr = [R(), R(), R(), R()]; const ct = b.s === 'wood130' ? (l === 0 ? (rr[2] > .8 ? lin('#3f8f6b') : lin('#8e9c99')) : lin('#4a3522')) : b.s === 'log' ? lin(['#b9beb4', '#7ea0a8', '#6b5038'][hsh(b.id) % 3]) : lin('#999'); if (b.s === 'wood130') rr[1] *= .78;
-        fit(C, k, p[0], s0, p[1], an, ct, rr); if (bal) { const gz = rr[0] < (b.s === 'panel4' ? .72 : .86), p2 = P(uc); fit(C, gz ? 'bg' : 'bo', p2[0], h0 + .06, p2[1], an, street && i === 0 ? lin(['', '#372b25', '#e3e2dd', '#40342d'][l]) : colr[(rr[3] * 8) | 0], rr, Math.min(1, (cw - .06) / 2.95)); }
+        fit(C, k, p[0], s0, p[1], an, ct, rr); if (bal) { const gz = rr[0] < (b.s === 'panel4' ? .72 : .86), p2 = P(uc); fit(C, gz ? 'bg' : 'bo', p2[0], h0 + .06, p2[1], an, b.balc ? lin(b.balc) : street && i === 0 ? lin(['', '#372b25', '#e3e2dd', '#40342d'][l]) : colr[(rr[3] * 8) | 0], rr, Math.min(1, (cw - .06) / 2.95)); }
         if (b.s === 'panel9' && k === 'we' && detail) { const p4 = P(uc - 1.02, .0); fit(C, 'w0', p4[0], s0 + .55, p4[1], an, ct, [rr[1] * .9, .2, rr[0], rr[2]]); }
         if (rr[2] > .93 && detail && b.s !== 'panel9' && b.s !== 'log' && b.s !== 'wood130') { const p3 = P(uc + w / 2 + .45); fit(C, 'ac', p3[0], s0 - .55, p3[1], an, ct, [0, .1, 0, 0]); }
       }

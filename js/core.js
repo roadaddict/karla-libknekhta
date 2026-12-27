@@ -2,16 +2,46 @@
 import * as T from 'three';
 import { SH } from './shadow.js';
 
+// The season is chosen before anything loads: ?winter / ?autumn in the address, else what was picked last time.
+export const WINTER = (() => { if (window.__WINTER !== undefined) return !!window.__WINTER; const q = new URLSearchParams(location.search); if (q.has('winter')) return true; if (q.has('autumn')) return false; try { return localStorage.getItem('kl130a-season') === 'winter'; } catch { return false; } })();
+
 export const SUN = new T.Vector3(Math.cos(.868), 0, Math.sin(.868)).multiplyScalar(Math.cos(.227)); SUN.y = Math.sin(.227);   // 13 deg up, south-east, matches the sky photo
-export const U = { time: { value: 0 }, refl: { value: null }, reflVP: { value: new T.Matrix4() }, reflOn: { value: 0 }, wet: { value: 1 }, hero: { value: new T.Vector3() }, noise: { value: null }, cam: { value: new T.Vector3() }, fwd: { value: new T.Vector2(0, 1) }, fr: { value: 0 }, run: { value: new T.Vector4(0, 0, 0, 0) } };
+export const U = { time: { value: 0 }, refl: { value: null }, reflVP: { value: new T.Matrix4() }, reflOn: { value: 0 }, wet: { value: 1 }, hero: { value: new T.Vector3() }, noise: { value: null }, wall: { value: null }, cam: { value: new T.Vector3() }, fwd: { value: new T.Vector2(0, 1) }, fr: { value: 0 }, run: { value: new T.Vector4(0, 0, 0, 0) } };
 const f = n => n.toFixed(5), SV = `vec3(${f(SUN.x)},${f(SUN.y)},${f(SUN.z)})`;
 export const HAZE_COOL = 'vec3(.50,.52,.56)', HAZE_WARM = 'vec3(1.95,1.15,.55)';
+
+// ---- Winter evening: 89 street lamps, bulbs over the doors, headlights. Each 8 m square knows its four strongest lamps; each lamp knows how far it sees in 512 directions, so walls and trunks throw shadows without a single shadow map.
+export const LP = { uLG: { value: null }, uLP: { value: null }, uLS: { value: null }, uLB: { value: null }, uSN1: { value: null }, uHL: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -99, 0, 0)) }, uHD: { value: Array.from({ length: 4 }, () => new T.Vector4(1, 0, 0, 0)) }, uHC: { value: Array.from({ length: 4 }, () => new T.Vector3(1, .84, .58)) } };
+const LAMPS = /* glsl */`
+uniform highp sampler2D uLG,uLP,uLS; uniform vec4 uHL[4],uHD[4]; uniform vec3 uHC[4];
+vec3 lampSum(vec3 p,vec3 n,out vec3 dM,out vec3 cM){
+  vec3 E=vec3(0.); dM=vec3(0.,1.,0.); cM=vec3(0.); float best=0.;
+  ivec2 g=clamp(ivec2((vec2(p.x,-p.z)+340.)/8.),ivec2(0),ivec2(144)); vec4 id=texelFetch(uLG,g,0)*255.+.5;
+  for(int i=0;i<4;i++){ int k=int(id[i])-1; if(k<0)break; vec4 a=texelFetch(uLP,ivec2(k,0),0),b=texelFetch(uLP,ivec2(k,1),0); vec3 l=a.xyz-p; float hd=length(l.xz),q=hd/a.w; if(q>=1.)continue;
+    float d2=dot(l,l),d=sqrt(d2),nl=dot(n,l)/d; if(nl<=-.15)continue; nl=max((nl+.15)/1.15,0.);
+    float u=fract(atan(l.z,-l.x)*.1591549)*512.-.5; int i0=int(floor(u)); float f=u-floor(u); vec2 s0=texelFetch(uLS,ivec2(i0&511,k),0).rg*1.004,s1=texelFetch(uLS,ivec2((i0+1)&511,k),0).rg*1.004; float bi=q-.45/a.w,ti=q-.12/a.w;
+    float w=mix(step(bi,s0.r),step(bi,s1.r),smoothstep(.2,.8,f)); if(w<=0.)continue; vec2 tk=vec2(step(ti,s0.g),step(ti,s1.g)); tk=max(tk,vec2(1.-smoothstep(.55,.12,ti-s0.g),1.-smoothstep(.55,.12,ti-s1.g))); w*=.22+.78*mix(tk.x,tk.y,f);
+    float at=(1.-q*q)*(1.-q*q)*b.a/(d2+.6), lobe=a.w>20.?smoothstep(-.05,.62,l.y/d):1.; vec3 c=b.rgb*(at*lobe*w); E+=c*nl; float m=c.g*nl; if(m>best){best=m;dM=l/d;cM=c;} }
+  for(int i=0;i<4;i++){ vec4 h=uHL[i]; if(h.w<=0.)continue; vec3 l=h.xyz-p; float d2=dot(l,l); if(d2>1600.)continue; float d=sqrt(d2); vec3 q=-l/d; float c=dot(q,uHD[i].xyz),sp=smoothstep(.78,.985,c); if(sp<=0.)continue; float nl=dot(n,l)/d; nl=max((nl+.2)/1.2,0.); vec3 cl=uHC[i]*(h.w*sp*sp*smoothstep(.10,-.02,q.y-uHD[i].y)/(d2*.30+4.)*(1.-d2/1600.)); E+=cl*nl; float m=cl.g*nl; if(m>best){best=m;dM=l/d;cM=cl;} }
+  return E; }`;
 
 const C = T.ShaderChunk;
 {
   const s = C.lights_fragment_begin, a = s.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = s.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )');
   if (a < 0 || b < 0) throw new Error('three.js light chunk changed');
-  C.lights_fragment_begin = s.slice(0, a) + /* glsl */`
+  if (WINTER) C.lights_fragment_begin = s.slice(0, a) + /* glsl */`
+#if defined( RE_Direct ) && defined( LAMPS )
+  { vec3 lW = cameraPosition - vViewPosition * mat3( viewMatrix ), lN = inverseTransformDirection( geometryNormal, viewMatrix ), lD, lC, lE = lampSum( lW, lN, lD, lC );
+    directLight.direction = normalize( ( viewMatrix * vec4( lD, 0. ) ).xyz ); directLight.color = lC; directLight.visible = true; gSun = lC; gShadow = 1.;
+    #if defined( STANDARD ) || defined( PHYSICAL )
+      reflectedLight.directDiffuse += lE * BRDF_Lambert( material.diffuseColor );
+      float lH = saturate( dot( geometryNormal, directLight.direction ) ); if ( lH > 0. ) reflectedLight.directSpecular += lC * lH * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );
+    #else
+      reflectedLight.directDiffuse += lE * BRDF_Lambert( material.diffuseColor );
+    #endif
+  }
+#endif
+` + s.slice(b); else C.lights_fragment_begin = s.slice(0, a) + /* glsl */`
 #if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
   DirectionalLight directionalLight = directionalLights[0];
   getDirectionalLightInfo( directionalLight, directLight );
@@ -33,7 +63,13 @@ const C = T.ShaderChunk;
 ` + s.slice(b);
 }
 C.shadowmap_pars_fragment = '#ifdef USE_SHADOWMAP\nuniform highp sampler2DShadow uSN,uSF;\n#endif\n' + C.shadowmap_pars_fragment;
-C.common += '\nvec3 gSun=vec3(0.);float gShadow=1.;\n';
+C.common += '\nvec3 gSun=vec3(0.);float gShadow=1.;\n' + (WINTER ? 'uniform sampler2D uLB,uSN1;\n' : '');
+if (WINTER) { C.lights_physical_pars_fragment += LAMPS + '\n#define LAMPS\n'; C.lights_physical_fragment = SNOWTOP() + C.lights_physical_fragment; }
+function SNOWTOP() { return /* glsl */`#if !defined( NOSNOW ) && !defined( BAKEG )
+{ vec3 sW = cameraPosition - vViewPosition * mat3( viewMatrix ), sN = inverseTransformDirection( normal, viewMatrix ); vec3 sT = texture2D( uSN1, sW.xz * .31 ).rgb; float sK = smoothstep( .50, .74, sN.y + ( sT.r - .5 ) * .35 ); sK = max( sK, smoothstep( .72, .95, sT.r + .25 * sN.y ) * .10 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .80, .83, .88 ), sK ); roughnessFactor = mix( roughnessFactor, .72, sK ); metalnessFactor *= 1. - sK; }
+#endif
+`; }
 
 // ---- Light worked out beforehand by ray tracing (see the bake folder): how much sky each spot sees and from where, and what the sunlit walls and lawns throw back.
 // One set of numbers lights everything, houses and people alike: a volume of probes every 2.5 m that follows the terrain, eight layers high, and a half-metre map for the ground itself.
@@ -50,17 +86,18 @@ export const BK = { uBA: { value: null }, uBB: { value: null }, uBT: { value: nu
 #endif`;
   C.envmap_physical_pars_fragment += /* glsl */`
 #ifdef USE_ENVMAP
+${WINTER ? '#define NIGHT' : ''}
 #ifndef BKP
 #define BKP .52
 #endif
 uniform highp sampler3D uBA,uBB; uniform highp sampler2D uBT,uBG; float gOpen=1.; vec3 gBounce=vec3(0.);
 vec3 bakedLight( vec3 n, vec3 vd ){
   vec3 wn=inverseTransformDirection(n,viewMatrix), wp=cameraPosition-vViewPosition*mat3(viewMatrix), p=wp+wn*1.2;
-  vec2 g=(vec2(p.x,-p.z)+341.25)/762.5; float h=max(p.y-texture(uBT,g).r-.25,0.), k=log2(h/1.6+1.)/.66;
+  vec2 g=(vec2(p.x,-p.z)+341.25)/1162.5; float h=max(p.y-texture(uBT,g).r-.25,0.), k=log2(h/1.6+1.)/.66;
   vec3 q=vec3(g,(k+.5)/8.); vec4 a=texture(uBA,q), b=texture(uBB,q); float s=1.9*pow(max(a.x*a.x*1.368,.012),BKP); vec3 d=(a.yzw-.504)*3.;
   float e=max(0.,1.+dot(d,wn));
   #ifdef BAKEG
-    float gm=texture(uBG,(vec2(wp.x,-wp.z)+340.)/760.).r; float E=2.95*pow(max(gm*gm,.012),BKP)*e/max(.25,1.+d.y);
+    float gm=texture(uBG,(vec2(wp.x,-wp.z)+340.)/1160.).r; float E=2.95*pow(max(gm*gm,.012),BKP)*e/max(.25,1.+d.y);
   #else
     float E=s*e;
   #endif
@@ -68,14 +105,19 @@ vec3 bakedLight( vec3 n, vec3 vd ){
   vec3 bo=b.rgb*b.rgb*2.4; float by=(b.a-.504)*4.;
   vec3 R=inverseTransformDirection(reflect(-vd,n),viewMatrix); float vis=s*(1.+1.5*dot(d,R))/(1.9*max(.4,1.+dot(R,vec3(.45,1.04,.77))));
   gOpen=smoothstep(.05,.62,vis); gBounce=bo*.318*max(.4,1.+1.5*by*R.y-.6*dot(d.xz,R.xz));
+  #ifdef NIGHT
+    // blue hour: what is left of the sky, and lamplight thrown back up by the snow
+    vec3 lb=texture2D(uLB,(vec2(wp.x,-wp.z)+340.)/1160.).rgb; lb*=lb*4.; float hg=max(wp.y-texture(uBT,(vec2(wp.x,-wp.z)+341.25)/1162.5).r,0.);
+    vec3 bn=lb*(.42-.34*wn.y)*exp(-hg*.10)+lb*.05; gBounce=bn*.5+vec3(.008,.011,.017); return vec3(.128,.158,.225)*E*(.82+.33*wn.y)+bn;
+  #endif
   return tint*E+bo*max(.25,1.+by*wn.y-.45*dot(d.xz,wn.xz));
 }
 #endif`;
   // every material gets the four textures, whatever else it does to its own shader
-  const P = T.Material.prototype, none = P.onBeforeCompile, wrap = f => { const w = function (s, r) { Object.assign(s.uniforms, BK, SH); f.call(this, s, r); }; w.toString = () => String(f); return w; }, plain = wrap(none); Object.defineProperty(P, 'onBeforeCompile', { configurable: true, get() { return this._obw || plain; }, set(f) { this._obw = wrap(f); } });
+  const P = T.Material.prototype, none = P.onBeforeCompile, wrap = f => { const w = function (s, r) { Object.assign(s.uniforms, BK, SH); if (WINTER) Object.assign(s.uniforms, LP); f.call(this, s, r); }; w.toString = () => String(f); return w; }, plain = wrap(none); Object.defineProperty(P, 'onBeforeCompile', { configurable: true, get() { return this._obw || plain; }, set(f) { this._obw = wrap(f); } });
 }
 export async function loadBake(terr) {
-  const px = async u => { const b = await img(u), c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); return x.getImageData(0, 0, b.width, b.height).data; }, N = 305, L = 8, [A, B, D] = await Promise.all(['b1', 'b2', 'b3'].map(k => px(`data/${k}.webp`))), a = new Uint8Array(N * N * L * 4), b = new Uint8Array(a.length);
+  const px = async u => { const b = await img(u), c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); return x.getImageData(0, 0, b.width, b.height).data; }, N = 465, L = 8, [A, B, D] = await Promise.all(['b1', 'b2', 'b3'].map(k => px(`data/${k}.webp`))), a = new Uint8Array(N * N * L * 4), b = new Uint8Array(a.length);
   let o = 0; for (let k = 0; k < L; k++) for (let j = 0; j < N; j++) { let i = (((k >> 2) * N + j) * N * 4 + (k & 3) * N) * 4; for (let x = 0; x < N; x++, i += 4, o += 4) { a[o] = A[i]; a[o + 1] = A[i + 1]; a[o + 2] = A[i + 2]; a[o + 3] = D[i]; b[o] = B[i]; b[o + 1] = B[i + 1]; b[o + 2] = B[i + 2]; b[o + 3] = D[i + 1]; } }
   const vol = d => { const t = new T.Data3DTexture(d, N, N, L); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; };
   BK.uBA.value = vol(a); BK.uBB.value = vol(b); const hf = new Uint16Array(terr.f.length); for (let i = 0; i < hf.length; i++) hf[i] = T.DataUtils.toHalfFloat(terr.f[i]); const h = new T.DataTexture(hf, terr.n, terr.n, T.RedFormat, T.HalfFloatType); h.minFilter = h.magFilter = T.LinearFilter; h.needsUpdate = true; BK.uBT.value = h;
@@ -84,7 +126,7 @@ export async function loadBake(terr) {
 C.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogP;\n#endif'; C.fog_vertex = '#ifdef USE_FOG\nvFogP=mvPosition.xyz;\n#endif';
 C.fog_pars_fragment = /* glsl */`#ifdef USE_FOG
   uniform vec3 fogColor; uniform float fogDensity; varying vec3 vFogP;
-  vec3 hazeAt(vec3 vp){ vec3 d=normalize(vp); float m=max(dot(d,(viewMatrix*vec4(${SV},0.)).xyz),0.); return ${HAZE_COOL}+${HAZE_WARM}*(pow(m,3.)*.40+pow(m,40.)*.8); }
+${WINTER ? `  vec3 hazeAt(vec3 vp){ vec3 d=vp*mat3(viewMatrix); float l=length(d); d/=l; vec3 a=cameraPosition+d*min(l*.45,34.),b=cameraPosition+d*min(l*.85,90.); vec3 g=texture2D(uLB,(vec2(a.x,-a.z)+340.)/1160.).rgb,h=texture2D(uLB,(vec2(b.x,-b.z)+340.)/1160.).rgb; g=g*g+h*h; return vec3(.048,.056,.080)+vec3(.044,.028,.016)*exp(-max(d.y,0.)*5.)+g*.16*exp(-max(d.y,0.)*4.); }` : `  vec3 hazeAt(vec3 vp){ vec3 d=normalize(vp); float m=max(dot(d,(viewMatrix*vec4(${SV},0.)).xyz),0.); return ${HAZE_COOL}+${HAZE_WARM}*(pow(m,3.)*.40+pow(m,40.)*.8); }`}
 #endif`;
 C.fog_fragment = /* glsl */`#ifdef USE_FOG
   { float d=length(vFogP); float k=1.-exp(-max(d-6.,0.)*fogDensity); gl_FragColor.rgb=mix(gl_FragColor.rgb,hazeAt(vFogP),k*.92); if(any(isnan(gl_FragColor.rgb)))gl_FragColor.rgb=vec3(.05); gl_FragColor.rgb=clamp(gl_FragColor.rgb,0.,22.); }
@@ -120,8 +162,8 @@ export async function textureArrays(gl, renderer, base, names, size, tick, astc)
 export function patch(mat, key, fn) { const prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey?.bind(mat); mat.onBeforeCompile = (s, r) => { prev?.call(mat, s, r); fn(s, r); }; mat.customProgramCacheKey = () => key + (pk && prev ? '' : ''); return mat; }
 
 export class Terrain {
-  constructor(buf) { this.h = new Uint16Array(buf); this.n = 305; this.x0 = -340; this.s = 2.5; const f = new Float32Array(this.h.length); for (let i = 0; i < f.length; i++) f[i] = this.h[i] / 200; this.f = f; this.tex = new T.DataTexture(f, 305, 305, T.RedFormat, T.FloatType); this.tex.needsUpdate = true; }
+  constructor(buf) { this.h = new Uint16Array(buf); this.n = 465; this.x0 = -340; this.s = 2.5; const f = new Float32Array(this.h.length); for (let i = 0; i < f.length; i++) f[i] = this.h[i] / 200; this.f = f; this.tex = new T.DataTexture(f, 465, 465, T.RedFormat, T.FloatType); this.tex.needsUpdate = true; }
   at(x, y) { let u = (x - this.x0) / this.s, v = (y - this.x0) / this.s; const m = this.n - 1.001; u = u < 0 ? 0 : u > m ? m : u; v = v < 0 ? 0 : v > m ? m : v; const i = u | 0, j = v | 0, a = u - i, b = v - j, F = this.f, k = j * this.n + i; return a + b < 1 ? F[k] + (F[k + 1] - F[k]) * a + (F[k + this.n] - F[k]) * b : F[k + this.n + 1] + (F[k + this.n] - F[k + this.n + 1]) * (1 - a) + (F[k + 1] - F[k + this.n + 1]) * (1 - b); }
 }
 // vertex-shader twin of Terrain.at, for grass, leaves and markings
-export const TERR = /* glsl */`uniform highp sampler2D uTerr; float terr(vec2 e){ vec2 p=clamp((e+340.)/2.5,vec2(0.),vec2(303.99)); ivec2 i=ivec2(p); vec2 f=p-vec2(i); float a=texelFetch(uTerr,i,0).r,b=texelFetch(uTerr,i+ivec2(1,0),0).r,c=texelFetch(uTerr,i+ivec2(0,1),0).r,d=texelFetch(uTerr,i+ivec2(1,1),0).r; return f.x+f.y<1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y); }`;
+export const TERR = /* glsl */`uniform highp sampler2D uTerr; float terr(vec2 e){ vec2 p=clamp((e+340.)/2.5,vec2(0.),vec2(463.99)); ivec2 i=ivec2(p); vec2 f=p-vec2(i); float a=texelFetch(uTerr,i,0).r,b=texelFetch(uTerr,i+ivec2(1,0),0).r,c=texelFetch(uTerr,i+ivec2(0,1),0).r,d=texelFetch(uTerr,i+ivec2(1,1),0).r; return f.x+f.y<1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y); }`;

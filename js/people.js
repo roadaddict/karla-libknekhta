@@ -67,7 +67,7 @@ export function buildPeople(W, terr, q, benches, crowd, scenes = []) {
       if (o.dir > 0 ? o.d >= o.e.L : o.d <= 0) { const nd = o.dir > 0 ? o.e.b : o.e.a, e = o.nx || o.e; if (e === o.e) o.dir = -o.dir; else { o.dir = e.a === nd ? 1 : -1; o.e = e; } o.d = o.dir > 0 ? 0 : o.e.L; o.nx = null; }
       if (!o.nx) { const nd = o.dir > 0 ? o.e.b : o.e.a, c = adj[nd].map(i => E[i]).filter(e => e !== o.e); o.nx = c.length ? pick(c) : o.e; }
       const p = at(o.e, o.d), r = o.off * (o.e.z ? 1.6 : 1), tx = p[0] + p[3] * o.dir * r + o.px, ty = p[1] - p[2] * o.dir * r + o.py, k = Math.min(1, dt * 5), mx = (tx - o.x) * k, my = (ty - o.y) * k; o.x += mx; o.y += my;
-      const mv = Math.hypot(mx, my) / Math.max(dt, .001), ta = o.v > .15 || mv > .4 ? Math.atan2(p[3] * o.dir, p[2] * o.dir) : d < 6 && sp > 1 ? Math.atan2(-dy, -dx) : o.a, tr = wrap(ta - o.a) * Math.min(1, dt * 4.2) / Math.max(dt, .001); o.a = wrap(o.a + tr * dt);
+      const mv = Math.hypot(mx, my) / Math.max(dt, .001), ta = o.v > .15 || mv > .4 ? Math.atan2(p[3] * o.dir, p[2] * o.dir) : d < 6 && (sp > 1 || o.tk) ? Math.atan2(-dy, -dx) : o.a, tr = wrap(ta - o.a) * Math.min(1, dt * 4.2) / Math.max(dt, .001); o.a = wrap(o.a + tr * dt);
       const f = o.near ? m.ry - Math.PI / 2 : o.a, lk = d < 9 && sp > 1 ? Math.max(-1, Math.min(1, wrap(Math.atan2(-dy, -dx) - f))) : 0; o.yaw += (lk - o.yaw) * Math.min(1, dt * 4); m.ln = (m.ln || 0) + ((o.old ? .27 : 0) - (m.ln || 0)) * Math.min(1, dt * 4);
       if (d < (o.near ? 34 : 29) && m.seen) body(o, dt, want, d); else { if (o.near) { o.near = 0; m.mm = null; m.clip = C[pick(IDLE[o.g])]; m.clip2 = o.walk; m.fade = .3; } o.am += (Math.min(1, mv / (o.vm * .8)) - o.am) * Math.min(1, dt * 6); o.gait = Math.min(mv, 2.4); }
     }

@@ -1,6 +1,7 @@
 // What a map never shows: rubbish yards, iron garages, a car wrapped round a lamp post, one on bricks, one with its owner underneath, kvass, Baikal fish and pine nuts on a crate, small ads on every pole, crows and yard dogs.
 // Looked up in street photos of Irkutsk. Every site is one mesh with one shared texture (models/junk.*).
 import * as T from 'three';
+import { WINTER } from './core.js';
 import { unpack } from './cars.js';
 
 // The rubbish sites stand where the owner of these yards marked them on the satellite map: the long roofed one by the wooden house, the mess behind the shops, the pocket of the nine-storey block on Krasnykh Madyar, and the trees behind 145.
@@ -21,7 +22,7 @@ export function makeRoom(W) {
   W.cars.push([UNDER[1], UNDER[2], UNDER[3], 'riva', 7]);
 }
 // who stands there: [x, y, heading, kind, clip]
-export const LIFE_PEOPLE = (() => { const f = k => SITES.find(s => s[0] === k), P = (s, u, v, a, k, c) => [...at(s, u, v), s[3] + a, k, c], K = f('kvass'), B = f('babushka'), C = f('crash'), U = f('under'); return [P(K, 0, -1.25, 1.57, 'lady', 'idleF'), P(K, .2, 1.35, -1.6, 'man', 'idleM3'), P(K, -.75, 1.55, -1.2, 'lady', 'talkF'), P(B, -.85, .1, 0, 'gran', 'idleF'), P(C, -2.6, -2.0, .75, 'man', 'phoneM'), P(C, -3.7, -2.5, .5, 'man', 'talkM'), P(U, 1.4, -2.1, 2.2, 'man', 'talkM')]; })();
+export const LIFE_PEOPLE = (() => { const f = k => SITES.find(s => s[0] === k), P = (s, u, v, a, k, c) => [...at(s, u, v), s[3] + a, k, c], K = f('kvass'), B = f('babushka'), C = f('crash'), U = f('under'); return [...(WINTER ? [] : [P(K, 0, -1.25, 1.57, 'lady', 'idleF'), P(K, .2, 1.35, -1.6, 'man', 'idleM3'), P(K, -.75, 1.55, -1.2, 'lady', 'talkF'), P(B, -.85, .1, 0, 'gran', 'idleF')]), P(C, -2.6, -2.0, .75, 'man', 'phoneM'), P(C, -3.7, -2.5, .5, 'man', 'talkM'), P(U, 1.4, -2.1, 2.2, 'man', 'talkM')]; })();
 
 const GEO = { box: new T.BoxGeometry(1, 1, 1), cyl: new T.CylinderGeometry(1, 1, 1, 18), tube: new T.CylinderGeometry(1, 1, 1, 9), ball: new T.SphereGeometry(1, 14, 9) }, lin = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; }, RUST = [.004, .10, .080, .225], PLANK = [.252, .503, .330, .60];
 export async function buildLife(W, terr, q, cars, mob, rest, base = './') {
@@ -77,7 +78,7 @@ export async function buildLife(W, terr, q, cars, mob, rest, base = './') {
   };
   // a car that no longer drives: crumpled round a post, or stood on bricks without wheels
   function wreck(S, k, u, v, r, col, o) { const parts = cars.types[k].lv.find(l => l.length); S.mtx(u, v, S.h(u, v) + (o.h || 0), r, 1); const inst = M4.clone(); for (const p of parts) { if (!p.g.attributes.uv && !p.g.index) continue; const g = p.g.clone(), P = g.attributes.position.clone(), I = p.g.index.array, n = P.count; for (let i = 0; i < n; i++) { let x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (o.crash) { const f = Math.max(0, x - .62) / 1.45, w = Math.exp(-((z - .16) ** 2) * 3.2), d = o.crash * (.42 + .58 * w) * f * f * 1.05; x -= d; if (y > .62) y += Math.sin(Math.min(1, f) * Math.PI) * .24 * (.5 + .5 * w); z += Math.sin(x * 9 + z * 5) * .03 * f; y += Math.sin(z * 11 + x * 6) * .022 * f; } P.setXYZ(i, x, y, z); } g.setAttribute('position', P); if (o.strip) { const J = []; for (let i = 0; i < I.length; i += 3) { let q = true; for (let k = 0; k < 3; k++) { const x = P.getX(I[i + k]), y = P.getY(I[i + k]), z = Math.abs(P.getZ(I[i + k])); if (!(z > .5 && y < .66 && Math.min(Math.hypot(x - 1.24, y - .30), Math.hypot(x + 1.24, y - .30)) < .335)) q = false; } if (!q) J.push(I[i], I[i + 1], I[i + 2]); } g.setIndex(J); } else if (o.crash && p.paint) g.computeVertexNormals(); const m = new T.InstancedMesh(g, p.m, 1); m.setMatrixAt(0, inst); if (p.paint) m.setColorAt(0, new T.Color(col)); m.castShadow = !p.glass; m.receiveShadow = true; m.computeBoundingSphere(); group.add(m); } }
-  for (const s of SITES) { const [k, x, y, a, , id] = s, S = new Site(x, y, a); S.g = terr.on(x, y); KIND[k](S, id || 0, s); S.done(); await rest(); }
+  for (const s of SITES) { const [k, x, y, a, , id] = s; if (WINTER && (k === 'kvass' || k === 'babushka')) continue; const S = new Site(x, y, a); S.g = terr.on(x, y); KIND[k](S, id || 0, s); S.done(); await rest(); }
 
   // ---- small ads with tear-off strips on the lamp posts, one batch
   { const S = new Site(0, 0, 0); S.g = 0; for (const r of W.poles) for (const [x, y] of r) { if (Math.hypot(x, y) > 190) continue; const h = terr.on(x, y), n = 2 + (R() * 4 | 0); for (let i = 0; i < n; i++) { const f = R() * 6.28, d = .165; S.card('ad' + (R() * 8 | 0), x + Math.cos(f) * d, y + Math.sin(f) * d, h + 1.15 + R() * .75, f, .17, .23, [.85, .85, .85], .004 * (R() - .5)); } } S.done().castShadow = false; }

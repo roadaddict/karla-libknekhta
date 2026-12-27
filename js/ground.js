@@ -3,11 +3,11 @@ import * as T from 'three';
 import { U, NOISE, TERR, SUN } from './core.js';
 
 export const GROUND_TEX = ['road_stone', 'asphalt_04', 'forest_leaves_02', 'brown_mud_leaves_01', 'gravel_concrete', 'leaves_forest_ground', 'square_brick_paving', 'road_gator'];
-export const MASK = /* glsl */`uniform sampler2D uM1,uM2; vec2 muv(vec2 e){return (e+340.)/760.;}`;
+export const MASK = /* glsl */`uniform sampler2D uM1,uM2; vec2 muv(vec2 e){return (e+340.)/1160.;}`;
 
 // Height of the raised pavements over the terrain, rasterised from the slab mesh at 0.4 m.
 export function buildLift(terr, pave, lawn, lot) {
-  const N = 1900, k = N / 760, D = new Uint8Array(N * N);
+  const N = 2900, k = N / 1160, D = new Uint8Array(N * N);
   for (const { v, i: I } of [pave, lawn, lot]) for (let t = 0; t < I.length; t += 3) {
     const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, ax = (v[a] + 340) * k - .5, ay = (v[a + 1] + 340) * k - .5, bx = (v[b] + 340) * k - .5, by = (v[b + 1] + 340) * k - .5, cx = (v[c] + 340) * k - .5, cy = (v[c + 1] + 340) * k - .5, d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(d) < 1e-9) continue;
     for (let y = Math.max(0, Math.ceil(Math.min(ay, by, cy) - .01)); y <= Math.min(N - 1, Math.max(ay, by, cy) + .01); y++) for (let x = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - .01)); x <= Math.min(N - 1, Math.max(ax, bx, cx) + .01); x++) { const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, w = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d; if (u > -.01 && w > -.01 && u + w < 1.01) D[y * N + x] = Math.max(D[y * N + x], (u * v[a + 2] + w * v[b + 2] + (1 - u - w) * v[c + 2]) * 1000 + .5); }
@@ -187,7 +187,7 @@ export function buildScatter(terr, M, q, leafTex) {
           ${kind === 'grass' ? `float ok=step(max(max(rd,sd),gr),-.12)*step(nz+(nz2-.5)*.5,.64)*step(k2.b*.95,aR.w+.12)*smoothstep(0.,.2,k2.g*6.);
             float sc=ok*(.55+aR.w*.9)*(1.-smoothstep(.75,1.,far)); vec3 lp=vec3(position.x*cy-position.z*sy,position.y,position.x*sy+position.z*cy); lp.xz+=position.y*position.y*7.*vec2(aR.z-.5,aR.w-.5)*.35+position.y*.10*sin(uTime*1.6+e.x*.6+e.y*.4); transformed=lp*sc*vec3(1.,.62+.7*aR.z,1.);`
           : `float edge=max(smoothstep(1.4,.05,abs(rd-.35)),smoothstep(.75,.05,abs(sd-.25))*.9); float dn=smoothstep(.25,.9,k2.b)*1.05+edge*.32; float ok=step(aR.w,dn*(.35+nz2*.9)); ok*=step(gr,0.)*.5+.5; float sc=ok*(.6+.8*aR.z)*(1.-smoothstep(.8,1.,far)); vec3 lp=vec3(position.x*cy-position.z*sy,position.y+abs(position.x)*(aR.w-.2)*.5,position.x*sy+position.z*cy); transformed=lp*sc; transformed.y+=.012;`}
-          vT=vec3(e,aR.z); transformed+=vec3(e.x,terr(e)+textureLod(uLift,(e+340.)/760.,0.).r*.255,-e.y); if(sc<.02)transformed=vec3(0.,-1000.,0.);`);
+          vT=vec3(e,aR.z); transformed+=vec3(e.x,terr(e)+textureLod(uLift,(e+340.)/1160.,0.).r*.255,-e.y); if(sc<.02)transformed=vec3(0.,-1000.,0.);`);
       if (kind === 'grass') { s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(vec3(0.,1.,0.)+normal*.35);'); }
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vK;varying vec3 vT;').replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90=.25;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n{float bl=pow(max(dot(-geometryViewDir,directLight.direction),0.),3.);reflectedLight.directDiffuse+=gSun*gShadow*diffuseColor.rgb*(${kind === 'grass' ? '.10+.55' : '.04+.22'}*bl);}`)

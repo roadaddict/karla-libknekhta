@@ -1,7 +1,7 @@
 // Real people: scanned-look models on a 22-bone skeleton, motion-captured clips, posed on the CPU once per frame and drawn in batches.
 // Models and standing clips: Microsoft Rocketbox (MIT). Walking: CMU motion capture, matched frame by frame (motion.js). Bone matrices of everyone in view go into one float texture.
 import * as T from 'three';
-import { NOISE, U } from './core.js';
+import { NOISE, U, WINTER } from './core.js';
 import { arc } from './ragdoll.js';
 import { motionDB } from './motion.js';
 
@@ -12,6 +12,19 @@ float lay(){ float l=iR.y; if(aF<.5)return mod(l,64.); l=floor(l/64.); if(aF>3.5
 mat4 bone(float j){ int x=int(j+.5)*3,y=int(iR.x+.5); vec4 a=texelFetch(uPose,ivec2(x,y),0),b=texelFetch(uPose,ivec2(x+1,y),0),c=texelFetch(uPose,ivec2(x+2,y),0); return mat4(a.x,b.x,c.x,0.,a.y,b.y,c.y,0.,a.z,b.z,c.z,0.,a.w,b.w,c.w,1.); }
 mat4 skin(){ mat4 m=bone(aJ.x)*aW.x+bone(aJ.y)*aW.y; if(aW.z>.004)m+=bone(aJ.z)*aW.z+bone(aJ.w)*aW.w; return m; }`;
 const inflate = async u => { const b = await fetch(u).then(r => r.arrayBuffer()), h = new Uint8Array(b, 0, 2); return h[0] === 31 && h[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };
+// December clothes without new models: every vertex learns which garment covers it; the shader pads it out and dyes it.
+function dress(g, P, F, J, W) {
+  const n = F.length, Z = new Uint8Array(n * 4); let top = -9, zf = -9; for (let i = 0; i < n; i++) if (F[i] === 4) { top = Math.max(top, P[i * 3 + 1]); zf = Math.max(zf, P[i * 3 + 2]); } const K = top > 1.5 ? 1 : top / 1.6;
+  for (let i = 0; i < n; i++) { const y = P[i * 3 + 1], z = P[i * 3 + 2], o = i * 4;
+    if (F[i] === 0) { let c = 0, h = 0, l = 0, b = 0; for (let k = 0; k < 4; k++) { const j = J[o + k], w = W[o + k]; if (!w) continue; if (j === 9 || j === 13) h += w; else if (j < 14) c += w; else if ([14, 18].includes(j)) { const u = Math.max(0, Math.min(1, (y - top * .435) / (top * .03))); c += w * u; l += w * (1 - u); } else if (y < top * .15) b += w; else l += w; } const s = c + h + l + b || 1; Z[o] = c / s * 255; Z[o + 1] = h / s * 255; Z[o + 2] = l / s * 255; Z[o + 3] = b / s * 255; }
+    else if (F[i] === 4) { const d = top - y, front = Math.max(0, (z - zf + .12) / .12); Z[o] = 255 * Math.max(0, Math.min(1, ((.125 - front * .052) * K - d) / .008 + .5)); Z[o + 1] = 255 * Math.max(0, Math.min(1, (d - (.225 + front * .02) * K) / .012)); }
+    else if (F[i] === 1) Z[o] = top - y < .135 * K ? 255 : 0; }
+  g.setAttribute('aZ', new T.BufferAttribute(Z, 4, true));
+}
+const COAT = /* glsl */`varying vec4 vZ;varying vec3 vBP;
+  float hh(float a){return fract(sin(dot(vTint,vec4(12.9,78.2,37.7,9.1))+a)*4375.5);}
+  vec3 coatc(){ float k=hh(1.); return k<.24?vec3(.022,.022,.026):k<.38?vec3(.030,.042,.085):k<.50?vec3(.10,.068,.042):k<.60?vec3(.14,.020,.030):k<.70?vec3(.075,.085,.055):k<.80?vec3(.13,.13,.135):k<.90?vec3(.20,.155,.105):vec3(.055,.105,.13); }
+  vec3 hatc(){ float k=hh(5.); return k<.35?vec3(.028,.026,.026):k<.55?vec3(.085,.055,.036):k<.70?vec3(.16,.17,.18):k<.85?vec3(.17,.035,.040):vec3(.06,.09,.17); }`;
 export async function loadHumans(q) {
   const full = q.ppl === 2, S = full ? 1024 : 512, [buf, buh, pic] = await Promise.all([inflate('ppl/ppl.gz.bin'), inflate('ppl/ppl_h.gz.bin'), fetch(`ppl/skins${full ? '' : '_s'}.bin`).then(r => r.arrayBuffer())]), pl = new DataView(pic).getUint32(0, true), PI = JSON.parse(new TextDecoder().decode(new Uint8Array(pic, 4, pl)));
   const hl = new DataView(buf).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), off = 4 + hl, nB = H.nb, nH = H.nh, L = nB + nH + H.no, NS = S / 2, NL = nB + nH;
@@ -25,24 +38,27 @@ export async function loadHumans(q) {
   const cls = {}; for (const k in H.cls) { const c = H.cls[k]; cls[k] = { off: Float32Array.from(c.off.flat()), ib: Float32Array.from(c.rb.flatMap(q => [-q[0], -q[1], -q[2], q[3]])), pb: Float32Array.from(c.pb.flat()) }; }
   const geo = (b, o, nv, ni) => { const g = new T.BufferGeometry(), s = new T.InterleavedBuffer(new Int16Array(b, o, nv * 12), 12), P = new Float32Array(nv * 3), n8 = new Int8Array(b, o, nv * 24), u8 = new Uint8Array(b, o, nv * 24), u16 = new Uint16Array(b, o, nv * 12), N = new Int8Array(nv * 4), UV = new Uint16Array(nv * 2), J = new Uint8Array(nv * 4), W = new Uint8Array(nv * 4), F = new Uint8Array(nv);
     for (let i = 0; i < nv; i++) { for (let k = 0; k < 3; k++) { P[i * 3 + k] = s.array[i * 12 + k] / 8000; N[i * 4 + k] = n8[i * 24 + 8 + k]; } F[i] = u8[i * 24 + 6]; UV[i * 2] = u16[i * 12 + 6]; UV[i * 2 + 1] = u16[i * 12 + 7]; for (let k = 0; k < 4; k++) { J[i * 4 + k] = u8[i * 24 + 16 + k]; W[i * 4 + k] = u8[i * 24 + 20 + k]; } }
-    g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 4, true)); g.setAttribute('aUv', new T.BufferAttribute(UV, 2, true)); g.setAttribute('aJ', new T.BufferAttribute(J, 4)); g.setAttribute('aW', new T.BufferAttribute(W, 4, true)); g.setAttribute('aF', new T.BufferAttribute(F, 1)); g.setIndex(new T.BufferAttribute(new Uint16Array(b, o + nv * 24, ni), 1)); return g; };
+    g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 4, true)); g.setAttribute('aUv', new T.BufferAttribute(UV, 2, true)); g.setAttribute('aJ', new T.BufferAttribute(J, 4)); g.setAttribute('aW', new T.BufferAttribute(W, 4, true)); g.setAttribute('aF', new T.BufferAttribute(F, 1)); if (WINTER) dress(g, P, F, J, W); g.setIndex(new T.BufferAttribute(new Uint16Array(b, o + nv * 24, ni), 1)); return g; };
   const who = H.who.map(w => ({ id: w.id, c: w.c, pv: Float32Array.from(w.pv), lay: w.b + 64 * (nB + w.h) + 4096 * (NL + w.o) + 262144 * (NL + w.x), g: [geo(buh, ...w.l[0]), geo(buf, off + w.l[1][0], w.l[1][1], w.l[1][2]), geo(buf, off + w.l[2][0], w.l[2][1], w.l[2][2])] }));
   const sw = H.bones.map(b => H.bones.indexOf(/ L /.test(b) ? b.replace(' L ', ' R ') : b.replace(' R ', ' L ')));
   return { clips, cls, who, col, nrm, par: H.par, sw, db: motionDB(buf, off + H.loco.o, H.loco), L };
 }
 export function crowd(D, q, max = 128) {
   const group = new T.Group(), data = new Float32Array(ROW * max * 4), tex = new T.DataTexture(data, ROW, max, T.RGBAFormat, T.FloatType); tex.minFilter = tex.magFilter = T.NearestFilter; tex.generateMipmaps = false; const all = [], ups = { value: tex };
-  const HT = { value: 0 }, mat = new T.MeshStandardMaterial({ roughness: .8 }); mat.defines = { NMAP: '' }; mat.onBeforeCompile = s => {
+  const HT = { value: 0 }, mat = new T.MeshStandardMaterial({ roughness: .8 }); mat.defines = { NMAP: '', NOSNOW: '' }; mat.onBeforeCompile = s => {
     s.uniforms.HT = HT; s.uniforms.uPose = ups; s.uniforms.uCol = { value: D.col }; s.uniforms.uNrm = { value: D.nrm };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN).replace('#include <beginnormal_vertex>', 'mat4 sk=skin();vec3 objectNormal=normalize(mat3(sk)*normal);vU=vec3(aUv,lay());vF=aF;vTint=iT;').replace('#include <begin_vertex>', 'vec3 transformed=(sk*vec4(position,1.)).xyz;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN).replace('#include <beginnormal_vertex>', 'mat4 sk=skin();vec3 objectNormal=normalize(mat3(sk)*normal);vU=vec3(aUv,lay());vF=aF;vTint=iT;').replace('#include <begin_vertex>', WINTER ? `vZ=aZ;vBP=position;float pu=aF<.5?.030*aZ.x+.010*aZ.y+.007*aZ.z+.014*aZ.w:aF>3.5?.017*aZ.x+.022*aZ.y:0.;vec3 transformed=(sk*vec4(position+normal*pu,1.)).xyz;` : 'vec3 transformed=(sk*vec4(position,1.)).xyz;');
+    if (WINTER) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aZ;varying vec4 vZ;varying vec3 vBP;\n'); }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform lowp sampler2DArray uCol; varying vec3 vU; varying vec4 vTint; varying float vF; float skinK;
       uniform lowp sampler2DArray uNrm; uniform float HT;
+      ${WINTER ? COAT : ''}
       vec3 hueR(vec3 c,float a){ const vec3 k=vec3(.57735); float co=cos(a); return c*co+cross(k,c)*sin(a)+k*dot(k,c)*(1.-co); }`)
       .replace('#include <map_fragment>', `vec4 tx=texture(uCol,vU); bool hair=vF>.5&&vF<1.5,eye=vF>1.5&&vF<2.5,face=vF>1.5&&vF!=3.; skinK=0.;
-        if(hair){ float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588*HT,vec2(.06711056,.00583715)))); if(tx.a<.22+.5*n)discard; }
+        if(hair){ float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588*HT,vec2(.06711056,.00583715)))); if(tx.a<.22+.5*n)discard; ${WINTER ? 'if(vZ.x>.5)discard;' : ''} }
         else if(face)skinK=eye?0.:smoothstep(.02,.10,tx.r-tx.b)*smoothstep(.06,.2,tx.r);
-        else if(vF<.5){ float top=smoothstep(.87,.93,tx.a),bot=smoothstep(.66,.72,tx.a)*(1.-top); vec3 c=tx.rgb; c=mix(c,max(hueR(c,vTint.x),0.)*vTint.y,top); c=mix(c,max(hueR(c,vTint.z),0.)*vTint.w,bot); tx.rgb=c; skinK=(1.-top-bot)*smoothstep(.02,.10,tx.r-tx.b)*smoothstep(.10,.26,tx.r); } diffuseColor.rgb*=tx.rgb;`)
+        else if(vF<.5){ float top=smoothstep(.87,.93,tx.a),bot=smoothstep(.66,.72,tx.a)*(1.-top); vec3 c=tx.rgb; c=mix(c,max(hueR(c,vTint.x),0.)*vTint.y,top); c=mix(c,max(hueR(c,vTint.z),0.)*vTint.w,bot); tx.rgb=c; skinK=(1.-top-bot)*smoothstep(.02,.10,tx.r-tx.b)*smoothstep(.10,.26,tx.r); } ${WINTER ? `if(vF<.5){ float lu=dot(tx.rgb,vec3(.33)),lm=dot(textureLod(uCol,vU,5.).rgb,vec3(.33)),fo=clamp((lu+.05)/(lm+.05),.55,1.5); vec3 co=coatc(); float qu=step(hh(2.),.55)*smoothstep(.0,.35,abs(fract(vBP.y*13.)-.5)*2.); co*=mix(1.,.62+.45*qu,step(hh(2.),.55)*vZ.x)*fo; co*=1.-.55*smoothstep(.012,.004,abs(vBP.x))*step(.5,vZ.x); vec3 tr=mix(vec3(.030,.032,.042),vec3(.050,.045,.040),hh(3.))*fo; if(hh(4.)<.35)tr=tx.rgb*.7; vec3 gl=hh(6.)<.7?vec3(.030):co*1.4,bo=vec3(.022,.020,.019); vec3 c=co*vZ.x+gl*vZ.y+tr*vZ.z+bo*vZ.w; tx.rgb=c; skinK=0.; }
+          else if(vF>3.5){ vec3 hc=hatc()*(.80+.35*sin(vBP.y*420.)*step(hh(7.),.6)); float k=smoothstep(.4,.6,vZ.x),q=smoothstep(.4,.6,vZ.y); tx.rgb=mix(mix(tx.rgb*vec3(1.06,.95,.93),hc,k),coatc()*1.6+vec3(.02),q); skinK*=(1.-k)*(1.-q); }` : ''} diffuseColor.rgb*=tx.rgb;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=eye?.07:hair?.46:mix(.86,.50+.12*(1.-tx.g),skinK);')
       .replace('#include <normal_fragment_maps>', `if(vF<.5||vF>3.5){ vec2 nx=texture(uNrm,vU).xy*2.-1.; vec3 nt=vec3(nx*1.2,sqrt(max(0.,1.-dot(nx,nx)))); vec3 q0=dFdx(vViewPosition),q1=dFdy(vViewPosition); vec2 s0=dFdx(vU.xy),s1=dFdy(vU.xy); vec3 q1p=cross(q1,normal),q0p=cross(normal,q0); vec3 tg=q1p*s0.x+q0p*s1.x,bt=q1p*s0.y+q0p*s1.y; float dt=max(dot(tg,tg),dot(bt,bt)); float sc=dt==0.?0.:inversesqrt(dt); normal=normalize(-tg*(nt.x*sc)+bt*(nt.y*sc)+normal*nt.z); }`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>

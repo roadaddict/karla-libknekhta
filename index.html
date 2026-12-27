@@ -43,6 +43,13 @@ details{margin-top:14px;font-size:14px;color:#cfc9b8;max-width:78ch}summary{curs
 @media(max-width:560px){#title p{font-size:16px}#toast{white-space:normal;width:86vw;text-align:center}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #ekey{position:fixed;left:0;top:0;z-index:5;pointer-events:none;color:#fff;font:600 13px/1 system-ui,sans-serif;text-shadow:0 1px 3px #000a;white-space:nowrap}#ekey b{display:inline-block;min-width:26px;padding:6px 0;margin:0 6px 0 -13px;text-align:center;border-radius:6px;background:#f2c14e;color:#23180a;text-shadow:none;box-shadow:0 2px 0 #a87b1c}#ekey[hidden]{display:none}
+#talk{position:fixed;z-index:7;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,92vw);padding:14px 18px 16px;border-radius:12px;background:#0d1013e0;color:#f4f1e8;font:500 17px/1.35 system-ui,sans-serif;box-shadow:0 8px 30px #0008}#talk b{font:600 13px/1 system-ui;color:#ffb414}#talk p{margin:6px 0 10px}#tkc{display:grid;gap:7px}#tkc button{all:unset;cursor:pointer;padding:10px 12px;border-radius:8px;background:#ffffff14;font-size:16px;min-height:22px}#tkc button:hover,#tkc button:active{background:#ffb41440}#tkc i{display:inline-block;width:20px;margin-right:9px;text-align:center;font:600 13px/20px system-ui;border-radius:4px;background:#ffb414;color:#231a08}
+#tip{position:fixed;left:0;top:0;z-index:5;color:#fff;font:600 13px/1 system-ui;text-shadow:0 1px 3px #000a;white-space:nowrap}#tip b{display:inline-block;min-width:14px;padding:7px 8px;margin:0 6px 0 -14px;text-align:center;border-radius:6px;background:#49b6ff;color:#06131c;text-shadow:none;box-shadow:0 2px 0 #1f6fa5}
+.bub{position:fixed;left:0;top:0;z-index:4;max-width:230px;padding:7px 11px;border-radius:11px;background:#fffdf6ee;color:#1b1a17;font:500 14px/1.3 system-ui;opacity:0;transition:opacity .2s;pointer-events:none}.bub.on{opacity:1}
+#stars{position:fixed;z-index:4;top:max(116px,calc(env(safe-area-inset-top) + 116px));right:max(18px,env(safe-area-inset-right));font-size:24px;color:#fff;letter-spacing:3px;text-shadow:0 1px 4px #000}#stars s{opacity:.28;text-decoration:none}
+#tleft{position:fixed;z-index:4;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:44px;font-weight:700;color:#ffb414;text-shadow:0 2px 6px #000a}
+.talking #t-throw,.talking #t-gas,.talking #t-brake,.talking #t-steer{opacity:.25}
+#talk[hidden],#tip[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -59,6 +66,7 @@ details{margin-top:14px;font-size:14px;color:#cfc9b8;max-width:78ch}summary{curs
   <p id="intro">Irkutsk, five past eight, just after the rain. A crate of empty beer bottles rattles behind you. The lads squat in every yard and on the hood of an old Lada, waiting for them. Do the round and be at School №14 before nine.</p>
   <div id="loading"><div id="loadmsg">Starting</div><div><i id="bar"></i></div></div>
   <div class="veh" id="veh" role="group" aria-label="What to ride"><button id="v-jawa" aria-pressed="true"><img src="img/jawa.webp" width="480" height="270" alt=""><span><b>Jawa</b>with the sidecar</span></button><button id="v-niva" aria-pressed="false"><img src="img/niva.webp" width="480" height="270" alt=""><span><b>Niva 2121</b>old, rusty, goes anywhere</span></button></div>
+  <div class="q sea" role="group" aria-label="Season"><button id="s-autumn" aria-pressed="true">Autumn morning</button><button id="s-winter" aria-pressed="false">Winter evening</button></div>
   <div class="row"><button id="go" hidden disabled>Start riding</button><div class="q" role="group" aria-label="Graphics"><button id="q-medium">Medium</button><button id="q-high">High</button></div><div class="q"><button id="q-fps" aria-pressed="false">Frame rate</button></div></div>
   <script>
   // These work from the first moment, long before the street has loaded; the game reads PICK when it is ready.
@@ -68,10 +76,14 @@ details{margin-top:14px;font-size:14px;color:#cfc9b8;max-width:78ch}summary{curs
     function pick(v) { window.PICK = v; V.forEach(function (n) { $('v-' + n).setAttribute('aria-pressed', String(n === v)); }); }
     pick(k === 'niva' ? 'niva' : 'jawa');
     V.forEach(function (n) { $('v-' + n).addEventListener('click', function () { pick(n); put('kl130a-v', n); }); });
+    var W = /[?&]winter/.test(location.search), A = /[?&]autumn/.test(location.search); try { if (!W && !A) W = localStorage.getItem('kl130a-season') === 'winter'; } catch (e) { }
+    $('s-winter').setAttribute('aria-pressed', String(W)); $('s-autumn').setAttribute('aria-pressed', String(!W));
+    if (W) { $('intro').textContent = 'Irkutsk, 27 December, five past six in the evening, twenty below. Lamps, snow up to the knee, a crate of empty beer bottles in the sidecar. The lads still squat in every yard. Do the round and be home at 130A before seven.'; $('clock').textContent = '18:05'; }
+    ['autumn', 'winter'].forEach(function (n) { $('s-' + n).addEventListener('click', function () { if ((n === 'winter') === W) return; put('kl130a-season', n); var u = location.pathname + '?' + n; try { if (localStorage.getItem('kl130a-season') === n) u = location.pathname; } catch (e) { } location.href = u; }); });
     ['medium', 'high'].forEach(function (q) { $('q-' + q).addEventListener('click', function () { put('kl130a-q3', q); location.reload(); }); });
   })();
   </script>
-  <p class="keys">W A S D or arrows to ride, Space handbrake (with steering: slide), Q looks back, E throws a bottle, H horn, R back to the road, P pause, M sound, I frame rate</p>
+  <p class="keys">W A S D or arrows to ride, Space handbrake (with steering: slide), Q looks back, E throws a bottle, T talks, H horn, R back to the road, P pause, M sound, I frame rate</p>
   <p class="touchonly">Left pad steers. Gas, brake and throw are on the right. When Throw turns gold, somebody is ready to catch.</p>
   <details><summary>Map, material and model credits</summary>
   <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL. Terrain: Mapzen / AWS Terrain Tiles. Scanned materials, herbs and sky: <a href="https://polyhaven.com">Poly Haven</a> and <a href="https://ambientcg.com">ambientCG</a>, CC0.</p>
