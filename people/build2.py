@@ -98,6 +98,26 @@ def mesh(av,lod,cls):                      # skinned to the class rest pose, so 
         J=jm[np.array(p['J'],int).reshape(-1,4)]; w=np.array(p['W'],float).reshape(-1,4); w=w/w.sum(1,keepdims=True); acc=np.zeros((len(P),30)); np.add.at(acc,(np.repeat(np.arange(len(P)),4),J.ravel()),w.ravel()); o=np.argsort(-acc,1)[:,:4]; WW=np.take_along_axis(acc,o,1); WW/=WW.sum(1,keepdims=True)
         MM=np.einsum('vk,vkij->vij',WW,D[o]); P=np.einsum('vij,vj->vi',MM[:,:3,:3],P)+MM[:,:3,3]; N=np.einsum('vij,vj->vi',MM[:,:3,:3],N); N=N/np.linalg.norm(N,axis=1,keepdims=True); out[m]=[P,N,U%1.0001,Tr,o,WW]
     out['pv']=np.array(pv); return out
+def tor(c,R,r,seg,rs_,squash=1.):
+    P=[];N=[];T=[]
+    for i in range(seg+1):
+        a=i/seg*2*np.pi; w=1+.13*np.sin(a*5+.7)+.07*np.sin(a*9)
+        for k in range(rs_+1):
+            b=k/rs_*2*np.pi; n=np.array([np.cos(a)*np.cos(b),np.sin(b),np.sin(a)*np.cos(b)]); P.append(np.array(c)+np.array([np.cos(a)*(R[0]+r*w*np.cos(b)),r*w*squash*np.sin(b),np.sin(a)*(R[1]+r*w*np.cos(b))])); N.append(n)
+    for i in range(seg):
+        for k in range(rs_): p=i*(rs_+1)+k; q=p+rs_+1; T+=[(p,p+1,q),(p+1,q+1,q)]
+    return np.array(P),np.array(N),np.array(T)
+def skull(V): cr=V[:,1].max(); b=V[(V[:,1]>cr-.105)&(V[:,1]<cr-.055)]; return cr,(b[:,2].max()+b[:,2].min())/2,np.abs(b[:,0]).max(),(b[:,2].max()-b[:,2].min())/2
+def join(L):
+    P=[];N=[];T=[];o=0
+    for p,n,t in L: P.append(p);N.append(n);T.append(t+o);o+=len(p)
+    return np.vstack(P),np.vstack(N),np.vstack(T)
+def beanie(V,k):                           # a plain knitted hat with a turned-up edge
+    cr,zc,rx,rz=skull(V); sg=int(24*k); y0=cr-.098; return join([ell(np.array([0,y0,zc]),(rx+.011,.115,rz+.011),sg,int(9*k),0,.10),ell(np.array([0,y0+.012,zc]),(rx+.017,.030,rz+.017),sg,int(6*k),-.95,.10)])
+def beret(V,k):                            # a fluffy mohair beret, pulled a little to one side
+    cr,zc,rx,rz=skull(V); sg=int(24*k); y0=cr-.052; p,n,t=ell(np.array([.006,y0+.026,zc-.012]),(rx*1.30,.070,rz*1.20),sg,int(10*k),-1,.16); q=ell(np.array([0,y0-.012,zc]),(rx+.012,.030,rz+.012),sg,int(5*k),-.95,.12); w=1+.035*np.sin(np.arctan2(p[:,2]-zc,p[:,0])*4+1); p[:,0]*=w; return join([(p,n,t),q])
+def neckring(V,k):                         # a knitted scarf wound round the neck
+    cr=V[:,1].max(); y=cr-.262; b=V[np.abs(V[:,1]-y)<.03]; zc=(b[:,2].max()+b[:,2].min())/2 if len(b) else 0.; rx=np.percentile(np.abs(b[:,0]),88) if len(b) else .06; rz=(b[:,2].max()-b[:,2].min())/2 if len(b) else .06; rx=min(rx,.075); rz=min(rz,.075); a=tor((0,y-.004,zc),(rx+.012,rz+.012),.030,int(22*k),int(9*k),1.15); c=tor((0,y-.040,zc+.004),(rx+.026,rz+.024),.028,int(22*k),int(9*k),1.05); return join([a,c])
 def scarf(H,k):                            # a printed headscarf: a shell over the skull with a smooth edge round the face, tied under the chin
     V=H['head'][0]; c=np.array([0,V[:,1].max()-.115,np.percentile(V[:,2],50)-.004]); d=V-c; r=np.linalg.norm(d,axis=1); u=d/r[:,None]; ns,nr=int(34*k),int(15*k); G=np.zeros((nr+1,ns+1,3))
     for j in range(ns+1):
@@ -123,12 +143,13 @@ def scarf(H,k):                            # a printed headscarf: a shell over t
     N=N/np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-12); return P,N,U,T
 
 # ------------------------------------------------ who is who: id, body, head, extra, kind
-WHO=[('l1','male-adult-10','male-adult-10','cap','m'),('l2','male-adult-10','male-adult-20','','m'),('l3','male-adult-17','male-adult-17','','m'),('l4','male-adult-10','male-adult-16','cap','m'),('l5','male-adult-17','male-adult-11','','m'),
- ('p1','male-adult-20','male-adult-20','','m'),('p2','male-adult-13','male-adult-13','','m'),('p3','male-adult-02','male-adult-02','','m'),('p4','male-adult-07','male-adult-07','','m'),('p5','male-adult-05','male-adult-05','','m'),('p6','male-adult-14','male-adult-14','','m'),('p7','business-male-02','business-male-02','','m'),('p8','delivery-male-01','delivery-male-01','','m'),('d1','business-male-04','business-male-04','cap','m'),
- ('w1','female-adult-14','female-adult-14','','f'),('w2','female-adult-15','female-adult-15','','f'),('w3','female-adult-05','female-adult-05','','f'),('w4','business-female-02','business-female-02','','f'),('w5','female-adult-04','female-adult-04','','f'),('w6','female-adult-09','female-adult-09','','f'),('w7','female-adult-11','female-adult-11','','f'),
- ('g1','business-female-02','business-female-02','scarf','f'),('g2','business-female-02','business-female-02','scarf','f'),('c1','male-child-01','male-child-01','','c'),('c2','female-child-01','female-child-01','','c')]
+WHO=[('l1','male-adult-10','male-adult-10','cap','m'),('l2','male-adult-10','male-adult-20','','m'),('l3','male-adult-17','male-adult-17','','m'),('l4','male-adult-10','male-adult-16','beanie','m'),('l5','male-adult-17','male-adult-11','','m'),
+ ('p1','male-adult-20','male-adult-20','beanie','m'),('p2','male-adult-13','male-adult-13','','m'),('p3','worker','male-adult-10','beanie+ring','m'),('p4','male-adult-07','male-adult-07','','m'),('p5','male-adult-05','male-adult-05','cap','m'),('p6','male-adult-14','male-adult-14','','m'),('p7','business-male-02','business-male-02','','m'),('p8','worker','male-adult-05','cap+ring','m'),('d1','business-male-04','business-male-04','cap','m'),('d2','male-adult-03','male-adult-03','cap','m'),
+ ('w1','female-adult-14','female-adult-14','beret','f'),('w2','female-adult-15','female-adult-15','','f'),('w3','female-adult-05','female-adult-05','','f'),('w4','business-female-02','business-female-02','beret+ring','f'),('w5','female-adult-09','female-adult-11','ring','f'),('w6','female-adult-09','female-adult-09','beret','f'),('w7','female-adult-11','female-adult-11','','f'),
+ ('g1','shawl','granny','sh1','f'),('g2','shawl','granny','sh2','f'),('g3','shawl','shawl','sh3','f'),('g4','shawl','grannyb','sh4','f'),('c1','male-child-01','male-child-01','','c'),('c2','female-child-01','female-child-01','','c')]
+EX=['cap','beanie','beret','ring','sh1','sh2','sh3','sh4']          # one sheet of four per person: hats with a scarf, or headscarves with a scarf
 if os.environ.get('ONLY'): WHO=[w for w in WHO if w[0] in os.environ['ONLY'].split(',')]
-uq=lambda L:list(dict.fromkeys(L)); BOD=uq(b for _,b,_,_,_ in WHO); HED=uq(h for _,_,h,_,_ in WHO); CLSN={b:c for _,b,_,_,c in WHO}; OPA=[h for h in HED if os.path.exists(f'{R}{h}.opacity.color.png')]; SLOT=OPA+['cap','scarf','scarf2']
+uq=lambda L:list(dict.fromkeys(L)); BOD=uq(b for _,b,_,_,_ in WHO); HED=uq(h for _,_,h,_,_ in WHO); CLSN={b:c for _,b,_,_,c in WHO}; OPA=[h for h in HED if os.path.exists(f'{R}{h}.opacity.color.png') and not h.startswith('granny')]; _w=cv2.cvtColor(cv2.imread(R+'female-adult-06.head.color.png')[:,:,:3],cv2.COLOR_BGR2HSV); SHW=cv2.erode(((_w[...,1]<40)&(_w[...,2]>110)).astype(np.uint8),np.ones((3,3)))>0; SHV=_w[...,2]; SLOT=OPA+[None]*(-len(OPA)%4)+EX
 rd=lambda n,m,k:cv2.imread(f'{R}{n}.{m}.{k}.png',cv2.IMREAD_UNCHANGED)
 def rs(im,w,h): return cv2.resize(im,(w,h),interpolation=cv2.INTER_AREA)
 def b3(im): return im[:,:,:3] if im.ndim==3 else cv2.cvtColor(im,cv2.COLOR_GRAY2BGR)
@@ -146,10 +167,20 @@ def bodytex(b,lad):
     if lad:
         x,y,z,nx=info[...,0],info[...,1],info[...,2],info[...,3]; zz=np.interp(y,[.08,.5,.95],[-.052,-.02,.004]); g=(np.abs(nx)>.45)&(y<.93)&(y>.13)&(cov>0)
         for o in(-.017,.017): w=np.clip(1.6-np.abs(z-zz-o)/.0042,0,1)*g; col=col*(1-w[...,None]*.92)+np.array([222,226,228],np.float32)*w[...,None]*.92*(.55+.45*np.clip(col.mean(-1,keepdims=True)/38,0,1))
-    c8=col.clip(0,255).astype(np.uint8); hsv=cv2.cvtColor(c8,cv2.COLOR_BGR2HSV).astype(int); H,Sa,V=hsv[...,0],hsv[...,1],hsv[...,2]; skin=((H<18)|(H>172))&(Sa>45)&(Sa<175)&(V>95) if not lad else np.zeros_like(H,bool); skin=cv2.morphologyEx(skin.astype(np.uint8),cv2.MORPH_OPEN,np.ones((5,5)))>0; no=skin&(b in('female-adult-04','female-adult-05','female-adult-15','female-adult-11','female-adult-09','male-adult-07','male-adult-20'))|(info[...,4]>.35)
+    c8=col.clip(0,255).astype(np.uint8); hsv=cv2.cvtColor(c8,cv2.COLOR_BGR2HSV).astype(int); H,Sa,V=hsv[...,0],hsv[...,1],hsv[...,2]; skin=((H<18)|(H>172))&(Sa>45)&(Sa<175)&(V>95) if not lad else np.zeros_like(H,bool); skin=cv2.morphologyEx(skin.astype(np.uint8),cv2.MORPH_OPEN,np.ones((5,5)))>0; no=skin&(b in('shawl','female-adult-04','female-adult-05','female-adult-15','female-adult-11','female-adult-09','male-adult-07','male-adult-20'))|(info[...,4]>.35)
     top=info[...,1]>(.95 if CLSN[b]!='c' else .72); shoe=info[...,1]<.10; m=np.where(top,255,200); m=np.where(shoe|no,150,m); m=np.where(cov>0,m,cv2.dilate(m.astype(np.uint8)*(cov>0).astype(np.uint8),np.ones((9,9)))); return np.dstack([c8,np.maximum(m,150).astype(np.uint8)])
 def tweed():
     r=np.random.default_rng(3); X,Y=np.meshgrid(range(512),range(512)); t=np.full((512,512,3),(44,50,54),np.float32)*(.8+.35*(((X+Y)//6)%2)+.25*cv2.resize(r.random((256,256)),(512,512)))[...,None]; t[::44]*=.72; t[:,::44]*=.72; return np.dstack([t.clip(0,255).astype(np.uint8),np.full((512,512),255,np.uint8)])
+def cloth(t):                              # printed cloth takes the painted folds of the white shawl it replaces
+    f=cv2.resize(SHV,(512,512),interpolation=cv2.INTER_AREA).astype(np.float32); f=np.where(f>60,f/228.,1.)**1.6; t=t.copy(); t[...,:3]=(t[...,:3]*f[...,None]).clip(0,255); return t
+def lace():
+    X,Y=np.meshgrid(range(512),range(512)); a=np.sin(X*np.pi/11)*np.sin(Y*np.pi/11); k=np.where(np.abs(a)>.62,.74,1.)*(.94+.06*np.sin((X+Y)*.8)); return np.dstack([(np.array([196,206,214],np.float32)*k[...,None]).astype(np.uint8),np.full((512,512),255,np.uint8)])
+def knit(a,b):                              # stocking stitch with stripes along the hat
+    X,Y=np.meshgrid(range(512),range(512)); r=np.random.default_rng(8); rib=.62+.38*np.abs(np.sin(X*np.pi/9))**.7; st=.86+.14*np.sin(Y*np.pi/5+np.abs(((X/9)%1)-.5)*6); k=((Y//42)%4==1)[...,None]; c=np.where(k,np.array(b,np.float32),np.array(a,np.float32)); t=c*(rib*st)[...,None]*1.25+r.normal(0,4,(512,512,1)); return np.dstack([t.clip(0,255).astype(np.uint8),np.full((512,512),255,np.uint8)])
+def mohair(a):
+    r=np.random.default_rng(12); im=np.full((512,512,3),a,np.uint8)
+    for _ in range(9000): x,y=r.integers(0,512,2); an=r.random()*6.28; l=6+r.random()*16; k=.6+r.random()*1.1; cv2.line(im,(int(x),int(y)),(int(x+np.cos(an)*l),int(y+np.sin(an)*l)),tuple(int(min(255,v*k)) for v in a),1,cv2.LINE_AA)
+    return np.dstack([cv2.GaussianBlur(im,(0,0),.7),np.full((512,512),255,np.uint8)])
 def floral(base,seed):
     r=np.random.default_rng(seed); im=np.full((512,512,3),base,np.uint8); wrap=lambda f:[f(dx,dy) for dx in(-512,0,512) for dy in(-512,0,512)]
     for _ in range(26):
@@ -159,17 +190,26 @@ def floral(base,seed):
         wrap(lambda dx,dy:cv2.circle(im,(int(x+dx),int(y+dy)),int(R_*.3),tuple(int(c*.6) for c in red),-1,cv2.LINE_AA)); wrap(lambda dx,dy:cv2.circle(im,(int(x+dx),int(y+dy)),int(R_*.12),(90,200,235),-1,cv2.LINE_AA))
     n=r.normal(0,5,(512,512,1)); return np.dstack([(im+n).clip(0,255).astype(np.uint8),np.full((512,512),255,np.uint8)])
 def assemble(w,lod):
-    k,b,h,ex,c=w; B=mesh(b,lod,c); H=B if h==b else mesh(h,lod,c); L=[]; pv=np.vstack([B['pv'][:4],H['pv'][4:]])
+    k,b,h,ex,c=w; ex=ex.split('+') if ex else []; B=mesh(b,lod,c); H=B if h==b else mesh(h,lod,c); L=[]; pv=np.vstack([B['pv'][:4],H['pv'][4:]])
     def put(p,flag,slot=None):
         P,N,U,T,J,WW=p; u=U.copy(); fl=np.full(len(P),flag)
         if slot is not None: s=SLOT.index(slot); u=u.clip(.002,.998) if slot in OPA else u; o=np.array([s%2,s//2%2])*.5; u=(u%1.0001)*.492+.004+o if slot not in OPA else u*.5+o
         L.append([P,N,u,T,J,WW,fl])
-    put(B['body'],0); hd=H['head']; ew=np.where(np.isin(hd[4],[28,29]),hd[5],0).sum(1); put(hd,4); L[-1][6]=np.where(ew>.6,2,4)
-    if 'opacity' in H and ex!='scarf': put(H['opacity'],1,h)
-    if ex=='cap':
+    put(B['body'],0); hd=(H if b!='shawl' else B)['head']; pv=np.vstack([B['pv'][:4],(H if b!='shawl' else B)['pv'][4:]])
+    if b=='shawl':                         # the big shawl is cut off the head and gets a cloth of its own; face pictures share one layout, so any aged face fits
+        q=hd[2][hd[3]].mean(1); px=SHW[(q[:,1]%1*(SHW.shape[0]-1)).astype(int),(q[:,0]%1*(SHW.shape[1]-1)).astype(int)]; cl=lambda t:[np.asarray(hd[i])[np.unique(t)] for i in(0,1,2)]+[np.searchsorted(np.unique(t),t)]+[np.asarray(hd[i])[np.unique(t)] for i in(4,5)]
+        put(cl(hd[3][px]),3,ex[0]); put(B['opacity'],1,'shawl'); hd=cl(hd[3][~px])
+    ew=np.where(np.isin(hd[4],[28,29]),hd[5],0).sum(1); put(hd,4); L[-1][6]=np.where(ew>.6,2,4)
+    if b!='shawl' and 'opacity' in H and not any(x.startswith('scarf') for x in ex) and not('beanie' in ex and h=='male-adult-10'): put(H['opacity'],1,h)
+    if 'cap' in ex:
         V=hd[0]; top=np.array([0,0,V[V[:,1]>V[:,1].max()-.10][:,2].mean()]); P,N,T=cap(V,{'web':1,'l1':.75,'l2':.5}[lod]); U=np.column_stack([(P[:,0]-top[0])*3+.5,(P[:,2]-top[2])*3+.5]).clip(0,1); J=np.zeros((len(P),4),int); J[:,0]=5; WW=np.zeros((len(P),4)); WW[:,0]=1; put([P,N,U,T,J,WW],3,'cap')
-    if ex=='scarf':
-        P,N,U,T=scarf(H,{'web':1,'l1':.8,'l2':.55}[lod]); J=np.zeros((len(P),4),int); J[:,0]=5; J[:,1]=4; WW=np.zeros((len(P),4)); y0=hd[0][:,1].max()-.24; f=np.clip((y0-P[:,1])/.07,0,1)*.7; WW[:,0]=1-f; WW[:,1]=f; put([P,N,(U*.999)%1. if 0 else U/np.array([2.,1.42]),T,J,WW],3,'scarf' if k=='g1' else 'scarf2')
+    for sc in [x for x in ex if x.startswith('scarf')]:
+        P,N,U,T=scarf(H,{'web':1,'l1':.8,'l2':.55}[lod]); J=np.zeros((len(P),4),int); J[:,0]=5; J[:,1]=4; WW=np.zeros((len(P),4)); y0=hd[0][:,1].max()-.24; f=np.clip((y0-P[:,1])/.07,0,1)*.7; WW[:,0]=1-f; WW[:,1]=f; put([P,N,(U*.999)%1. if 0 else U/np.array([2.,1.42]),T,J,WW],3,sc)
+    for x,f in(('beanie',beanie),('beret',beret),('ring',neckring),('ring2',neckring)):
+        if x not in ex: continue
+        P,N,T=f(hd[0],{'web':1,'l1':.75,'l2':.5}[lod]); fn=np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]); 
+        if (fn*N[T[:,0]]).sum()<0: T=T[:,::-1]
+        zc=P[:,2].mean(); U=np.column_stack([np.arctan2(P[:,2]-zc,P[:,0])/6.2832+.5,((P[:,1]-P[:,1].min())/max(np.ptp(P[:,1]),1e-6))*.9+.05]); J=np.zeros((len(P),4),int); J[:,0]=5 if not x.startswith('ring') else 4; WW=np.zeros((len(P),4)); WW[:,0]=1; put([P,N,U,T,J,WW],3,x)
     o=0
     for q in L: q[3]=np.asarray(q[3])+o; o+=len(q[0])
     return [np.concatenate([q[i] for q in L]) for i in range(7)],pv
@@ -183,7 +223,7 @@ D=pickle.load(open('loco.pkl','rb')); q=np.concatenate([d['q'] for d in D]); q=q
 a=(q[...,:3]*32767).round().astype('<i2').tobytes(); b_=np.column_stack([(t*8000).round(),(dr*np.array([1,1,1])*200000).round().clip(-32767,32767)]).astype('<i2').tobytes(); f_=(F*6000).round().clip(-32767,32767).astype('<i2').tobytes(); cb=(con[:,0]+2*con[:,1]).astype(np.uint8).tobytes(); a+=b'\0'*(-len(a)%4)
 hdr['loco']=dict(n=n,o=len(blob),seg=[len(d['q']) for d in D],nm=[d['n'] for d in D]); blob+=a+b_+f_+cb; blob+=b'\0'*(-len(blob)%4); print('clips',len(clips),'blob',len(blob))
 for i,w in enumerate(WHO):
-    k,b,h,ex,c=w; e=dict(id=k,c=c,l=[],b=BOD.index(b),h=HED.index(h)); sl=SLOT.index(h) if h in OPA and ex!='scarf' else -1; e['o']=sl//4 if sl>=0 else 0; x={'cap':'cap','scarf':'scarf' if k=='g1' else 'scarf2'}.get(ex); e['x']=SLOT.index(x)//4 if x else 0
+    k,b,h,ex,c=w; e=dict(id=k,c=c,l=[],b=BOD.index(b),h=HED.index(h)); ex=ex.split('+') if ex else []; sl=SLOT.index('shawl') if b=='shawl' else SLOT.index(h) if h in OPA else -1; e['o']=sl//4 if sl>=0 else 0; e['x']=SLOT.index(ex[0])//4 if ex else 0; assert len({SLOT.index(x)//4 for x in ex})<2
     for lod in('web','l1','l2'):
         m,pv=assemble(w,lod); v,ix,nv,ni=pack(m); y=v+ix; y+=b'\0'*(-len(y)%4)
         if lod=='web': e['pv']=pv.round(4).ravel().tolist(); e['l'].append([len(hi),nv,ni]); hi+=y
@@ -204,8 +244,9 @@ for i,h in enumerate(HED):
 for i in range(hdr['no']):
     A=np.zeros((1024,1024,4),np.uint8)
     for j,x in enumerate(SLOT[i*4:i*4+4]):
+        if x is None: continue
         if x in OPA: o=rd(x,'opacity','color'); o=rs(cv2.cvtColor(o,cv2.COLOR_BGR2BGRA) if o.shape[2]==3 else o,512,512)
-        else: o={'cap':tweed,'scarf':lambda:floral((36,26,104),5),'scarf2':lambda:floral((96,58,30),9)}[x]()
+        else: o={'cap':tweed,'scarf':lambda:floral((36,26,104),5),'scarf2':lambda:floral((96,58,30),9),'beanie':lambda:knit((30,28,27),(30,28,27)),'beret':lambda:mohair((84,68,104)),'ring':lambda:knit((58,56,60),(40,36,96)),'sh1':lambda:cloth(floral((36,26,104),5)),'sh2':lambda:cloth(floral((78,46,26),9)),'sh3':lambda:cloth(lace()),'sh4':lambda:cloth(floral((40,62,34),21))}[x]()
         A[j//2*512:j//2*512+512,j%2*512:j%2*512+512]=o
     save(A,f'o{i}',((1024,'',84),(512,'s/',82)))
 j=json.dumps(hdr,separators=(',',':')).encode(); j+=b' '*(-(len(j)+4)%4); z=lambda n_,d:(open(OUT+'ppl/'+n_,'wb').write(gzip.compress(d,9)),print(n_,len(d),os.path.getsize(OUT+'ppl/'+n_)))
