@@ -254,7 +254,7 @@ async function boot() {
   function dirt(dt, b, x, y, c, s, v, mx, my, spin, sl, w, far, kick = 1) {
     const g = terr.on(x, y), av = Math.abs(v), dr = Math.min(1.3, av / 14), sf = surf(x, y), sg = Math.sign(v) || 1, Vx = mx * v, Vy = my * v, side = sl ? Math.sign(-s * mx + c * my) * sg : 0;
     const fling = (k, n, o) => { if (kick > 1 && k !== MIST) n = Math.round(n * 1.6 + Math.random() * .6 - .3); for (let i = 0; i < n; i++) { if (k === MIST && w > 1 && Math.random() * w > 1.1) continue; const f = rr(.06, o.f ?? .42), l = rr(-1, 1) * (o.l ?? .55) * (1 + av * .10) + side * sl * rr(.4, 2.4), up = (.35 + av * rr(.10, .30) * (o.u ?? 1) + spin * rr(1.2, 3.6) + sl * rr(.4, 1.8)) * (k === MIST ? 1 : kick), bk = (spin * rr(1.5, 6.5) + (kick - 1) * rr(0, 5)) * sg, X = x - c * sg * rr(.10, .32) - s * rr(-.05, .05), Y = y - s * sg * rr(.10, .32) + c * rr(-.05, .05);
-      grit.throw(k, X, g + rr(.03, .16), -Y, Vx * f - c * bk - s * l, up, -(Vy * f - s * bk + c * l), rr(...o.t), o.s[0] + (o.s[1] - o.s[0]) * (k === CLOD ? .85 * Math.random() ** 1.9 * kick : Math.random()), g, pickc(o.c), rr(...(o.a ?? [1, 1]))); } };
+      grit.throw(k, X, g + rr(.03, .16), -Y, Vx * f - c * bk - s * l, up, -(Vy * f - s * bk + c * l), rr(...o.t), o.s[0] + (o.s[1] - o.s[0]) * (k === CLOD ? .85 * Math.random() ** 2.3 * Math.min(kick, 1.1) : Math.random()), g, pickc(o.c), rr(...(o.a ?? [1, 1]))); } };
     const mv = Math.min(1, av / 3);
     if (WINTER) {
       const dep = WI.depth(x, y), deep = sf === 'soft' ? Math.min(1, .6 + dep * 2) : Math.min(.8, .12 + dep * 2.4), pow = (dr * 1.1 * mv + spin * 1.3 + sl * dr * 2) * w * deep, wt = (dr * 1.1 * mv + spin + sl * dr * 1.3) * w * (1 - deep);
