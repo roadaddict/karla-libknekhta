@@ -83,14 +83,15 @@ export const farSnow = () => snowMat('snowfar', s => { s.vertexShader = s.vertex
 
 // Three nested grids that travel with the rider: 15 cm, 60 cm and 2.4 m between points. They carry the drifts, the banks and the ruts as real shape.
 export function buildBlanket(terr, q) {
-  const G = new T.Group(), M = q.blanket ?? 160, mk = (cell, hole) => {
+  const G = new T.Group(), M0 = q.blanket ?? 160, mk = (cell, hole, M = M0) => {
     const g = new T.BufferGeometry(), P = new Float32Array((M + 1) ** 2 * 3), I = []; for (let j = 0, k = 0; j <= M; j++) for (let i = 0; i <= M; i++) { P[k++] = (i - M / 2) * cell; P[k++] = 0; P[k++] = (j - M / 2) * cell; } const h = hole / cell; for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { if (hole && Math.max(Math.abs(i + .5 - M / 2), Math.abs(j + .5 - M / 2)) < h) continue; const a = j * (M + 1) + i, b = a + 1, c = a + M + 1, d = c + 1; I.push(a, b, d, a, d, c); }
     g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(I); for (let i = 0; i < I.length; i += 3) { }
     const uo = { value: new T.Vector2() }, m = snowMat('blanket' + (hole ? 1 : 0), s => { Object.assign(s.uniforms, { uTerr: { value: terr.tex }, uLift: { value: terr.liftTex }, uO: uo });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform vec2 uO; uniform sampler2D uLift,uNoise; ${TERR}${DEPTH}`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>', /* glsl */`
         vec2 e=uO+position.xz; float dp=sdep(e); vec3 k=trk(e); float y=terr(e)+textureLod(uLift,(e+340.)/1160.,0.).r*.255+dp+clod(e,dp)+press(dp,k)+.004; ${hole ? `{ vec2 d=abs(position.xz); y-=.05*smoothstep(${(hole + cell * 3).toFixed(2)},${hole.toFixed(2)},max(d.x,d.y)); }` : ''} vec3 transformed=vec3(e.x,y,-e.y); vW=transformed;`); });
     m.side = T.DoubleSide; const o = new T.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = false; o.matrixAutoUpdate = false; o.renderOrder = -2; o.userData = { uo, cell, keep: 1 }; G.add(o); return o; };
-  const f = .15, A = M * f / 2, B = M * .6 / 2, L = [mk(f, 0), mk(.6, A - 1.6), mk(2.4, B - 5)];
+  // near cells of 24 cm: smaller ones cover so few dots each that a Mac shades every dot twice or three times; the prints live in the shading
+  const M1 = 120, A = M1 * .12, B = M0 * .3, L = [mk(.24, 0, M1), mk(.6, A - 1.8), mk(2.4, B - 5)];
   G.userData.keep = 1; G.move = (x, y, fx, fy) => { const cx = x + fx * (A * .55), cy = y + fy * (A * .55); for (const o of L) { const s = 4.8; o.userData.uo.value.set(Math.round(cx / s) * s, Math.round(cy / s) * s); } }; G.L = L; return G;
 }
 
