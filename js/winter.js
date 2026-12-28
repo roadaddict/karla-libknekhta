@@ -70,8 +70,8 @@ const SPARK = /* glsl */`
   // frost glitter: a few grains in a thousand happen to face you
   float wS=wSpk; if(wS>0.){ vec3 V=normalize(cameraPosition-vW); vec2 cq=vec2(vW.x,-vW.z)*150.; vec2 id=floor(cq); vec3 h=fract(sin(vec3(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3)),dot(id,vec2(419.2,371.9))))*43758.5453); vec3 gN=normalize(vec3(h.x-.5,.75,h.y-.5)); vec3 Hh=normalize((vec4(directLight.direction,0.)*viewMatrix).xyz+V); float s=smoothstep(.9965,.9995,dot(gN,Hh))*step(.55,h.z)*smoothstep(.5,.2,length(fract(cq)-.5)); reflectedLight.directSpecular+=directLight.color*s*wS*1.7; }
   // wet asphalt mirrors every lamp and tail light down the street as a long streak
-  if(wWet>.04){ vec3 V=normalize(cameraPosition-vW),nW=normalize(mix(vec3(0.,1.,0.),wN,mix(.75,.35,wWet))); float a=wRough*wRough,a2=max(a*a,.0016),D=0.; vec3 R=vec3(0.); for(int i=0;i<RLN;i++){ if(uRL[i].w<=0.)continue; vec3 l=uRL[i].xyz-vW; float d2=dot(l,l); vec3 Lq=l/sqrt(d2),Hq=normalize(Lq+V); float nh=max(dot(nW,Hq),0.),k=nh*nh*(a2-1.)+1.,lh=max(dot(Lq,Hq),.04); D=a2/(3.1416*k*k)/(4.*lh*lh*(a+.5)); R+=uRC[i]*(uRL[i].w*max(dot(nW,Lq),0.)*D*(.03+.97*pow(1.-lh,5.))/(d2+2.)); } reflectedLight.directSpecular=reflectedLight.directSpecular*(1.-.8*wWet)+min(mix(vec3(dot(R,vec3(.33))),R,.82)*.42,vec3(4.))*wWet*(.55+.45*wGr); }`;
-let q_rl = 14, q_oc = 12; export const setStreaks = (n, m) => { q_rl = n; q_oc = m; };
+  if(wWet>.10){ vec3 V=normalize(cameraPosition-vW),nW=normalize(mix(vec3(0.,1.,0.),wN,mix(.75,.35,wWet))); float a=wRough*wRough,a2=max(a*a,.0016),D=0.; vec3 R=vec3(0.); for(int i=0;i<RLN;i++){ if(uRL[i].w<=0.)continue; vec3 l=uRL[i].xyz-vW; float d2=dot(l,l); vec3 Lq=l/sqrt(d2),Hq=normalize(Lq+V); float nh=max(dot(nW,Hq),0.),k=nh*nh*(a2-1.)+1.,lh=max(dot(Lq,Hq),.04); D=a2/(3.1416*k*k)/(4.*lh*lh*(a+.5)); R+=uRC[i]*(uRL[i].w*max(dot(nW,Lq),0.)*D*(.03+.97*pow(1.-lh,5.))/(d2+2.)); } reflectedLight.directSpecular=reflectedLight.directSpecular*(1.-.8*wWet)+min(mix(vec3(dot(R,vec3(.33))),R,.82)*.42,vec3(4.))*smoothstep(.10,.30,wWet)*wWet*(.55+.45*wGr); }`;
+let q_rl = 9, q_oc = 12; export const setStreaks = (n, m) => { q_rl = n; q_oc = m; };
 function snowMat(name, extra) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }); m.name = name; m.defines = { ...m.defines, BAKEG: '', NOSNOW: '', RLN: q_rl, OCN: q_oc };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, WU, { uNoise: U.noise }); extra?.(s);
@@ -90,7 +90,7 @@ export function buildBlanket(terr, q) {
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform vec2 uO; uniform sampler2D uLift,uNoise; ${TERR}${DEPTH}`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>', /* glsl */`
         vec2 e=uO+position.xz; float dp=sdep(e); vec3 k=trk(e); float y=terr(e)+textureLod(uLift,(e+340.)/1160.,0.).r*.255+dp+clod(e,dp)+press(dp,k)+.004; ${hole ? `{ vec2 d=abs(position.xz); y-=.05*smoothstep(${(hole + cell * 3).toFixed(2)},${hole.toFixed(2)},max(d.x,d.y)); }` : ''} vec3 transformed=vec3(e.x,y,-e.y); vW=transformed;`); });
     m.side = T.DoubleSide; const o = new T.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = false; o.matrixAutoUpdate = false; o.renderOrder = -2; o.userData = { uo, cell, keep: 1 }; G.add(o); return o; };
-  const f = M > 200 ? .1 : .15, A = M * f / 2, B = M * .6 / 2, L = [mk(f, 0), mk(.6, A - 1.6), mk(2.4, B - 5)];   // ten centimetres on a strong machine
+  const f = .15, A = M * f / 2, B = M * .6 / 2, L = [mk(f, 0), mk(.6, A - 1.6), mk(2.4, B - 5)];
   G.userData.keep = 1; G.move = (x, y, fx, fy) => { const cx = x + fx * (A * .55), cy = y + fy * (A * .55); for (const o of L) { const s = 4.8; o.userData.uo.value.set(Math.round(cx / s) * s, Math.round(cy / s) * s); } }; G.L = L; return G;
 }
 
