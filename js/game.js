@@ -27,6 +27,7 @@ import { buildAir } from './air.js';
 import { Post } from './post.js';
 import { Hud } from './hud.js';
 import { Sound } from './sound.js';
+import { multiDraw, bundle, atlas } from './bundle.js';
 import { buildGrit, puddleMap, CLOD, DROP, MIST, BLADE } from './grit.js';
 import { WU, setStreaks, loadWinter, farSnow, buildBlanket, buildTracks, buildHalos, buildFlakes, buildGarlands, buildCarLights, buildStreaks, buildPosts, nightEnv, SKY } from './winter.js';
 import { roadGap, openStreets, offRoad } from './clear.js';
@@ -49,7 +50,7 @@ const lightT = touch && !strong ? 'tex512/' : 'tex/';
 
 const canvas = $('view'); let renderer;
 try { renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: TEST }); } catch (e) { $('loadmsg').textContent = 'This browser has 3D graphics (WebGL 2) turned off, so the game cannot start.'; throw e; }
-const gl = renderer.getContext(); renderer.toneMapping = T.NoToneMapping; renderer.shadowMap.enabled = !WINTER; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.info.autoReset = false; RT.init(gl); RT.pack = touch || qs.has('pack');
+const gl = renderer.getContext(); renderer.toneMapping = T.NoToneMapping; renderer.shadowMap.enabled = !WINTER; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.info.autoReset = false; multiDraw(renderer); RT.init(gl); RT.pack = touch || qs.has('pack');
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); G.run = false; document.body.classList.remove('play'); $('title').hidden = false; $('loading').hidden = false; $('go').hidden = true; say('The phone took the graphics memory back. Reload the page to carry on.'); });
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .12, 1400); scene.fog = new T.FogExp2(0x8899aa, WINTER ? .0027 : .00190);
 let nDone = 0; const nAll = GROUND_TEX.length * 2 + CITY_TEX.length * 2 + 22, tick = () => { nDone++; const p = Math.min(1, nDone / nAll); $('bar').style.width = p * 100 + '%'; };
@@ -147,6 +148,7 @@ async function boot() {
   }
   say('Warming up the engine'); await rest(); if (!TEST) { renderer.setRenderTarget(post.rt); try { await Promise.race([renderer.compileAsync(scene, cam), new Promise(r => setTimeout(r, 12000))]); } catch { } renderer.setRenderTarget(null); }
   // bake the wide shadow map with every tree at full detail
+  if (!window.__NOBUN) { atlas(city.group); atlas(signs.group); bundle(city.group); bundle(ground); }
   const still = [city.group, trees.group, marks, ground, signs.group]; { const mv = new Set([...city.yards.rounds.map(r => r.m), ...life.dogs.map(d => d.o)]), tag = (o, k) => o.traverse(m => m.layers.enable(mv.has(m) ? MOVES : k)); for (const o of scene.children) tag(o, still.includes(o) || o === life.group ? STILL : MOVES); pNode.traverse(m => m.layers.enable(MOVES)); }
   if (!WINTER) { const c = new T.Vector3(240, 0, -240), lv0 = cars.live.splice(0); trees.update(c, 2000, true); cars.update(c, 0, 2000); cars.group.traverse(m => m.layers.enable(STILL)); scene.updateMatrixWorld(true); { const none = new T.PerspectiveCamera(); none.layers.mask = 0; renderer.shadowMap.jobs.push(() => shF.draw(scene, shF.out, 1 << STILL)); renderer.setRenderTarget(rrt); renderer.render(scene, none); renderer.setRenderTarget(null); } cars.group.traverse(m => m.layers.disable(STILL)); cars.live.push(...lv0); trees.update(c, Q.near, true); }
   // what never moves needs no matrices worked out again; the rest is done once a frame, not once a pass
@@ -332,7 +334,7 @@ async function boot() {
   }
   function draw(dt) {
     renderer.info.reset();
-    U.time.value = G.t; U.cam.value.copy(cam.position); { const d = cam.getWorldDirection(V3), l = Math.hypot(d.x, d.z); if (l > .05) U.fwd.value.set(d.x / l, -d.z / l); } trees.update(cam.position, nearT); city.lod(cam.position, win); signs.lod(cam.position, Q.signs); mob.update(cam.position, cam.getWorldDirection(new T.Vector3()), Q.alt ? 85 : 150); cars.update(cam.position, lv > 1 ? Math.min(14, Q.car) : Q.car, lv > 1 ? 90 : Q.far, cam.getWorldDirection(new T.Vector3()), fr++ % 3 === 0 || TEST); skyM.position.copy(cam.position); skyM.updateMatrixWorld();
+    U.time.value = G.t; U.cam.value.copy(cam.position); { const d = cam.getWorldDirection(V3), l = Math.hypot(d.x, d.z); if (l > .05) U.fwd.value.set(d.x / l, -d.z / l); } trees.update(cam.position, nearT); city.lod(cam.position, win); city.view(cam, U.fwd.value); signs.lod(cam.position, Q.signs); mob.update(cam.position, cam.getWorldDirection(new T.Vector3()), Q.alt ? 85 : 150); cars.update(cam.position, lv > 1 ? Math.min(14, Q.car) : Q.car, lv > 1 ? 90 : Q.far, cam.getWorldDirection(new T.Vector3()), fr++ % 3 === 0 || TEST); skyM.position.copy(cam.position); skyM.updateMatrixWorld();
     scene.updateMatrixWorld(); { const d = cam.getWorldDirection(V3); F.copy(cam.position).addScaledVector(d, 21); F.y = terr.on(F.x, -F.z); if (!WINTER) shN.update(scene, F, TEST ? window.__SLACK || 0 : 5); }
     if (WINTER) wdraw(dt);
     { let sh = 0; const x = cam.position.x, y = -cam.position.z, l = Math.hypot(SUN.x, SUN.z), ux = SUN.x / l, uy = -SUN.z / l; for (let q = 3; q < 42; q += 3) if (buildingAt(x + ux * q, y + uy * q)) { sh = 1 - Math.max(0, q - 24) / 24; break; } const f = Math.max(0, cam.getWorldDirection(new T.Vector3()).dot(SUN)), e = 1.24 * (1 + .34 * sh) * (1 - .10 * f * (1 - sh)); eye += (e - eye) * (TEST ? 1 : Math.min(1, dt * 1.6)); post.fin.uniforms.ex.value = WINTER ? dusk(dt) : eye; }
