@@ -6,7 +6,7 @@ import { SH } from './shadow.js';
 export const WINTER = (() => { if (window.__WINTER !== undefined) return !!window.__WINTER; const q = new URLSearchParams(location.search); if (q.has('winter')) return true; if (q.has('autumn')) return false; try { return localStorage.getItem('kl130a-season') === 'winter'; } catch { return false; } })();
 
 export const SUN = new T.Vector3(Math.cos(.868), 0, Math.sin(.868)).multiplyScalar(Math.cos(.227)); SUN.y = Math.sin(.227);   // 13 deg up, south-east, matches the sky photo
-export const U = { time: { value: 0 }, refl: { value: null }, reflVP: { value: new T.Matrix4() }, reflOn: { value: 0 }, wet: { value: 1 }, hero: { value: new T.Vector3() }, noise: { value: null }, wall: { value: null }, cam: { value: new T.Vector3() }, fwd: { value: new T.Vector2(0, 1) }, fr: { value: 0 }, run: { value: new T.Vector4(0, 0, 0, 0) } };
+export const U = { pm: { value: 0 }, time: { value: 0 }, refl: { value: null }, reflVP: { value: new T.Matrix4() }, reflOn: { value: 0 }, wet: { value: 1 }, hero: { value: new T.Vector3() }, noise: { value: null }, wall: { value: null }, cam: { value: new T.Vector3() }, fwd: { value: new T.Vector2(0, 1) }, fr: { value: 0 }, run: { value: new T.Vector4(0, 0, 0, 0) } };
 const f = n => n.toFixed(5), SV = `vec3(${f(SUN.x)},${f(SUN.y)},${f(SUN.z)})`;
 export const HAZE_COOL = 'vec3(.50,.52,.56)', HAZE_WARM = 'vec3(1.95,1.15,.55)';
 

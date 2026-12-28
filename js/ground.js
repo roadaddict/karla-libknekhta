@@ -22,10 +22,10 @@ export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot, road) {
   const W2 = { pave, lawn, lot }, S = 2.5, n = terr.n, chunks = new T.Group(), cs = 76;
   const mkMat = slab => { const mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }); mat.name = ['ground', 'slab', 'lawn', 'lot'][slab]; if (slab) mat.defines = { ...mat.defines, [['', 'SLAB', 'LAWN', 'LOT'][slab]]: 1 };
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uGD: { value: arr[0] }, uGN: { value: arr[1] }, uRA: { value: road[0] }, uRB: { value: road[1] }, uM1: { value: M[0] }, uM2: { value: M[1] }, uNoise: U.noise, uRefl: U.refl, uRVP: U.reflVP, uROn: U.reflOn, uTime: U.time });
+    Object.assign(s.uniforms, { uGD: { value: arr[0] }, uGN: { value: arr[1] }, uRA: { value: road[0] }, uRB: { value: road[1] }, uM1: { value: M[0] }, uM2: { value: M[1] }, uNoise: U.noise, uRefl: U.refl, uRVP: U.reflVP, uROn: U.reflOn, uTime: U.time, uPm: U.pm });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;\n#ifdef LOT\nattribute float aD;varying float vD;\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;\n#ifdef LOT\nvD=aD;\n#endif');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
-      precision highp sampler2DArray; uniform sampler2DArray uGD,uGN; ${NOISE} ${MASK} uniform sampler2D uRefl,uRA,uRB; uniform mat4 uRVP; uniform float uROn,uTime; varying vec3 vW;
+      precision highp sampler2DArray; uniform sampler2DArray uGD,uGN; ${NOISE} ${MASK} uniform sampler2D uRefl,uRA,uRB; uniform mat4 uRVP; uniform float uROn,uTime,uPm; varying vec3 vW;
       #ifdef LOT
       varying float vD;
       #endif
@@ -143,7 +143,7 @@ export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot, road) {
         vec4 pr=uRVP*vec4(vW+R*(9.+length(vW-cameraPosition)*.8),1.); vec2 ru=pr.xy/pr.w*.5+.5; vec2 ed=smoothstep(vec2(0.),vec2(.05),ru)*smoothstep(vec2(1.),vec2(.95),ru);
         float k=uROn*ed.x*ed.y*step(0.,pr.w); float lod=mix(5.2,3.0,hard*damp)*(1.-gPud); vec3 rc=min(textureLod(uRefl,clamp(ru,.002,.998),lod).rgb,vec3(30.)); if(!(dot(rc,vec3(1.))<1e3))rc=radiance;
         radiance=mix(radiance,rc,k*max(gPud,hard*damp*.95)); radiance*=mix(1.,.30,(1.-uROn)*max(gPud,hard*damp)); }
-      #endif`);
+      #endif`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif(uPm>.5)gl_FragColor=vec4(gPud,gWetR,0.,1.);');
   }; mat.defines = { ...mat.defines, BAKEG: '', ...(q.alt ? { LITE: '' } : {}) }; mat.customProgramCacheKey = () => ['ground', 'slab', 'lawn', 'lot'][slab]; return mat; }, mat = mkMat(0);
   const idxCache = {};
   for (let cy = 0; cy < n - 1; cy += cs) for (let cx = 0; cx < n - 1; cx += cs) {

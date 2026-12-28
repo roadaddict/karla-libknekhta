@@ -19,7 +19,7 @@
 #gain{position:absolute;right:0;top:100%;font-size:26px;color:#8fcf7c;opacity:0}#gain.on{animation:g 1.6s}@keyframes g{0%{opacity:0;transform:translateY(14px)}15%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
 #street{right:max(20px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));text-align:right}#st1{font-size:clamp(22px,2.5vw,33px);font-weight:600;line-height:1.1}#st2{font-size:16px;color:#d8d2c0}
 #spd{font-size:18px;color:#d8d2c0}#kmh{font-size:26px;font-weight:700;color:var(--ink)}
-#goal{left:max(20px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));max-width:46vw;font-size:19px;font-weight:600}#dist{color:var(--gold)}
+#goal{left:max(20px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));max-width:46vw;font-size:19px;font-weight:600}#dist{color:var(--gold)}#hint{position:absolute;left:0;bottom:calc(100% + 9px);width:max-content;max-width:44vw;font-size:13px;line-height:1.3;font-weight:500;color:#e2dccb;opacity:0;transition:opacity .8s}#hint.on{opacity:.72}
 #toast{left:50%;bottom:21%;transform:translateX(-50%);font-size:20px;font-weight:600;opacity:0!important;width:max-content;max-width:92vw;text-align:center;text-wrap:balance}.play #toast.on{opacity:1!important}
 #big{inset:0;display:grid;place-content:center;text-align:center;opacity:0!important}.play #big.on{opacity:1!important}#big1{font-size:clamp(42px,8vw,104px);font-weight:700;line-height:1;color:var(--gold)}#big2{font-size:21px}
 #title{position:fixed;inset:0;display:flex;flex-direction:column;overflow-y:auto;padding:max(24px,env(safe-area-inset-top)) max(clamp(20px,5vw,72px),env(safe-area-inset-left)) max(clamp(22px,5vh,56px),env(safe-area-inset-bottom));background:linear-gradient(0deg,#0c0f12e6 0,#0c0f1299 38%,#0c0f1200 70%)}
@@ -35,7 +35,7 @@ h1{margin:auto 0 0;font-size:clamp(40px,7.4vw,96px);line-height:.98;font-weight:
 #loading{width:min(420px,100%);margin-top:20px}#loading div+div{height:5px;background:#ffffff2b}#bar{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}#loadmsg{font-size:16px;margin-bottom:7px}
 details{margin-top:14px;font-size:14px;color:#cfc9b8;max-width:78ch}summary{cursor:pointer;min-height:28px}details p{font-size:14px!important;margin:4px 0!important;font-family:Arial,sans-serif;line-height:1.45}details[open]{max-height:38vh;overflow:auto}details a{color:#e9c77a}
 .t{position:fixed;display:none;touch-action:none;background:#0c0f1266;border:2px solid #f4f1e855;color:var(--ink);border-radius:50%;place-items:center;font-weight:600;font-size:16px}#t-throw{transition:background .15s,box-shadow .15s}.aim #t-throw{background:#ffb414!important;color:#1a1204;border-color:#fff3;box-shadow:0 0 0 6px #ffb41455}
-@media(pointer:coarse){.play .t{display:grid}.keys{display:none}.touchonly{display:block}#mapbox{bottom:auto;top:max(58px,calc(env(safe-area-inset-top) + 52px));width:clamp(122px,24vw,170px)}#goal{font-size:16px}
+@media(pointer:coarse){.play .t{display:grid}.keys{display:none}.touchonly{display:block}#mapbox{bottom:auto;top:max(58px,calc(env(safe-area-inset-top) + 52px));width:clamp(122px,24vw,170px)}#goal{font-size:16px}#hint{bottom:auto;top:calc(100% + 8px);font-size:12px}
 #t-steer{left:max(16px,env(safe-area-inset-left));bottom:max(26px,env(safe-area-inset-bottom));width:min(40vw,210px);height:84px;border-radius:44px}#t-knob{width:60px;height:60px;border-radius:50%;background:#f4f1e8aa}
 #t-gas{right:max(16px,env(safe-area-inset-right));bottom:max(76px,calc(env(safe-area-inset-bottom) + 60px));width:88px;height:88px;background:#a8161a99}#t-brake{right:max(114px,calc(env(safe-area-inset-right) + 98px));bottom:max(60px,calc(env(safe-area-inset-bottom) + 44px));width:66px;height:66px}#t-throw{right:max(26px,env(safe-area-inset-right));bottom:max(178px,calc(env(safe-area-inset-bottom) + 160px));width:70px;height:70px;background:#ffb41488}#t-pause{left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));width:64px;height:44px;border-radius:22px;font-size:15px}#goal{max-width:38vw}
 #street{bottom:auto;top:max(118px,calc(env(safe-area-inset-top) + 108px));max-width:52vw}#st1{font-size:20px}#st2{font-size:14px}#spd{display:none}#toast{bottom:36%}}
@@ -68,7 +68,7 @@ body:not(.ready) .veh{margin-top:14px;max-width:470px}body:not(.ready) .veh butt
 <canvas id="view" tabindex="0" aria-label="3D view of the street"></canvas>
 <div class="hud" id="goal"><div id="task"></div><div id="dist"></div></div>
 <div class="hud" id="stats"><div id="clock">08:05</div><div id="cash">0 ₽</div><div id="pp"><span id="papers">12</span> bottles</div><div id="gain"></div></div>
-<div class="hud" id="mapbox"><canvas id="map"></canvas><div class="bar"><i id="hp" style="width:100%"></i></div></div>
+<div class="hud" id="mapbox"><canvas id="map"></canvas><div class="bar"><i id="hp" style="width:100%"></i></div><div id="hint"></div></div>
 <div class="hud" id="street"><div id="spd"><span id="kmh">0</span> km/h</div><div id="st1"></div><div id="st2"></div></div>
 <div class="hud" id="toast" role="status"></div>
 <div class="hud" id="big"><div id="big1"></div><div id="big2"></div></div>
