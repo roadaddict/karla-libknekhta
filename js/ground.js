@@ -101,7 +101,7 @@ export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot, road) {
       #ifdef LOT
       relaid*=1.-lot;
       #endif
-      if(kR>0.){ float rr=max((m1.r-.5)*8.,0.), track=(exp(-pow((rr-1.65)*2.6,2.))+exp(-pow((rr-3.25)*2.6,2.)))*(.45+.9*nB.r)*smoothstep(.2,.8,relaid+.55); vec3 c3,n3;
+      if(kR>0.){ float rr=max((m1.r-.5)*8.,0.), track=(exp(-SQ((rr-1.65)*2.6))+exp(-SQ((rr-3.25)*2.6)))*(.45+.9*nB.r)*smoothstep(.2,.8,relaid+.55); vec3 c3,n3;
         float age=1.-.88*relaid;
         #ifdef LOT
         age=mix(age,1.,lot);

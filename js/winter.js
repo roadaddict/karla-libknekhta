@@ -44,7 +44,7 @@ const LOOK = /* glsl */`
   if(mn>.01){
     float la=(LM.r*255.-128.)/10., la1=(texture(uLN,suv(e+vec2(1.4,0.))).r*255.-128.)/10., la2=(texture(uLN,suv(e+vec2(0.,1.4))).r*255.-128.)/10.; vec2 gd=vec2(la1-la,la2-la); gd=abs(gd.x)+abs(gd.y)>4.?vec2(0.,1.):normalize(gd+1e-4);
     gd=normalize(mix(gd,vec2(.29,-.957)*sign(dot(gd,vec2(.29,-.957))+1e-4),step(.5,jn))); float al=dot(e,vec2(-gd.y,gd.x)), kb=LM.b*10.2, hw=abs(la)+kb; float lj=jn>.5?dot(e,gd)*.8:la; vec3 nA2=N3(vec2(al*.031,la*.09)); vec3 s1=N3(vec2(lj*.62,al*mix(.016,.06,step(.5,jn)))), s2=N3(vec2(lj*1.9+.4,al*mix(.13,.5,step(.5,jn)))), s3=N3(vec2(lj*4.3,al*.42)); float a=abs(la+(s1.b-.5)*.9);
-    float lc=hw>6.4?(a<3.5?1.75:5.15):2.5, x=abs(a-lc), rt=exp(-pow((x-.80)/.40,2.)), mid=smoothstep(1.15,1.75,x), cen=smoothstep(.45,.10,x);
+    float lc=hw>6.4?(a<3.5?1.75:5.15):2.5, x=abs(a-lc), rt=exp(-SQ((x-.80)/.40)), mid=smoothstep(1.15,1.75,x), cen=smoothstep(.45,.10,x);
     float b=.52+mix(.52*rt-.30*mid-.10*cen,.24,jn)+(s1.r-.5)*.70+(s2.g-.5)*.34+(s3.r-.5)*.09+(nC.r-.5)*.34+(nD.b-.5)*.22+(W1.r-.5)*.20-.95*smoothstep(1.75,.35,kb+(nC.g-.5)*1.3)+tk.b*.55; bare=smoothstep(.30,.66,b)*mn; float film=smoothstep(.05,.40,b);
     vec3 R=texture(uRA,vec2(al,la)/30.).rgb, K=vec3(.4,nA2.r,nA2.g); vec2 su=vec2(al,la)*.8; vec3 st=texture(uGD,su).rgb; vec2 sn=(vec2(texture(uGD,su+vec2(.0016,0.)).g,texture(uGD,su+vec2(0.,.0016)).g)-st.g)*-1.8;
     wet=clamp(.42+rt*.45+(s1.g-.5)*1.1+(nC.b-.5)*.6+smoothstep(.52,.36,R.g)*.35,0.,1.)*bare;
