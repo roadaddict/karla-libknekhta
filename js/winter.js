@@ -63,10 +63,10 @@ const LOOK = /* glsl */`
   }
   vec3 c=mix(fresh,road,tr); float edge=smoothstep(.12,.45,tr)*smoothstep(.95,.6,tr); c=mix(c,c*vec3(.90,.885,.865),edge*.4*smoothstep(.45,.6,nB.b));
   // soot settles on the banks beside the road, the lumps in them keep their clean broken faces
-  float hot=smoothstep(.02,.30,texture(uLN,suv(e+(nC.rg-.5)*3.)).g+LM.g); c=mix(c,mix(cs*vec3(1.55,1.58,1.62),cs*vec3(1.02,.97,.90),hot),sl*mix(.45,.90,hot)*smoothstep(.30,.56,nC.g*.55+nD.b*.25+cn.z*.2));
+  float hot=0.; if(sl>0.)hot=smoothstep(.02,.30,texture(uLN,suv(e+(nC.rg-.5)*3.)).g+LM.g); if(sl>0.)c=mix(c,mix(cs*vec3(1.55,1.58,1.62),cs*vec3(1.02,.97,.90),hot),sl*mix(.45,.90,hot)*smoothstep(.30,.56,nC.g*.55+nD.b*.25+cn.z*.2));
   c=mix(c,c*vec3(.76,.79,.84)*(.72+.45*tv),tk.r*(1.-tr*.55)*.85); c*=1.+.07*tk.g; c=mix(c,c*vec3(.72,.71,.70),tk.b*tr*(1.-bare)*.75);
   float rough=mix(.88,rough0,tr); rough=mix(rough,.52,tk.r*.7*(1.-bare)); rough=mix(rough,.36,tk.b*tr*(1.-bare)*.6);
-  float sc=smoothstep(.60,.64,N3(e*vec2(.9,.13)).r)*.5+smoothstep(.62,.66,N3(e.yx*vec2(.8,.11)+.4).g)*.5; vec3 icec=mix(vec3(.30,.36,.40),vec3(.52,.57,.61),clamp(sc*.8+smoothstep(.5,.8,nC.r)*.6,0.,1.)); c=mix(c,icec,ice); rough=mix(rough,.13+.25*sc,ice);
+  if(ice>0.){ float sc=smoothstep(.60,.64,N3(e*vec2(.9,.13)).r)*.5+smoothstep(.62,.66,N3(e.yx*vec2(.8,.11)+.4).g)*.5; vec3 icec=mix(vec3(.30,.36,.40),vec3(.52,.57,.61),clamp(sc*.8+smoothstep(.5,.8,nC.r)*.6,0.,1.)); c=mix(c,icec,ice); rough=mix(rough,.13+.25*sc,ice); }
   float slick=tr*(1.-mn)*smoothstep(.56,.70,nC.g+(nD.g-.5)*.3+(wo>.12?.07:0.))*step(.02,wo+.03); rough=mix(rough,.24,slick*.8); c=mix(c,c*vec3(.72,.75,.79),slick*.65);
   // relief: drifts from the map, crust and trampling from scans, prints from the track map
   float q=.62; vec2 g=vec2(sdl(e+vec2(q,0.))-sdl(e-vec2(q,0.)),sdl(e+vec2(0.,q))-sdl(e-vec2(0.,q)))/(2.*q); g*=.9;
@@ -109,7 +109,7 @@ export function buildBlanket(terr, q) {
     const uo = { value: new T.Vector2() }, m = snowMat('blanket' + (hole ? 1 : 0), s => { Object.assign(s.uniforms, { uTerr: { value: terr.tex }, uLift: { value: terr.liftTex }, uO: uo });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform vec2 uO; uniform sampler2D uLift,uNoise; ${TERR}${DEPTH}`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>', /* glsl */`
         vec2 e=uO+position.xz; float dp=sdep(e); vec3 k=trk(e); float y=terr(e)+textureLod(uLift,(e+340.)/1160.,0.).r*.255+dp+clod(e,dp)+press(dp,k)+.004; ${hole ? `{ vec2 d=abs(position.xz); y-=.05*smoothstep(${(hole + cell * 3).toFixed(2)},${hole.toFixed(2)},max(d.x,d.y)); }` : ''} vec3 transformed=vec3(e.x,y,-e.y); vW=transformed;`); });
-    m.side = T.DoubleSide; const o = new T.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = false; o.matrixAutoUpdate = false; o.renderOrder = -2; o.userData = { uo, cell, keep: 1 }; G.add(o); return o; };
+    m.side = T.DoubleSide; const o = new T.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = false; o.matrixAutoUpdate = false; o.renderOrder = -2; o.userData = { uo, cell, keep: 1, half: M * cell / 2 - 7 }; G.add(o); return o; };
   // near cells of 24 cm: smaller ones cover so few dots each that a Mac shades every dot twice or three times; the prints live in the shading
   const M1 = 120, A = M1 * .12, B = M0 * .3, L = [mk(.24, 0, M1), mk(.6, A - 1.8), mk(2.4, B - 5)];
   G.userData.keep = 1; G.move = (x, y, fx, fy) => { const cx = x + fx * (A * .55), cy = y + fy * (A * .55); for (const o of L) { const s = 4.8; o.userData.uo.value.set(Math.round(cx / s) * s, Math.round(cy / s) * s); } }; G.L = L; return G;
