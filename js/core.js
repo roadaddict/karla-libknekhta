@@ -11,9 +11,9 @@ const f = n => n.toFixed(5), SV = `vec3(${f(SUN.x)},${f(SUN.y)},${f(SUN.z)})`;
 export const HAZE_COOL = 'vec3(.50,.52,.56)', HAZE_WARM = 'vec3(1.95,1.15,.55)';
 
 // ---- Winter evening: 89 street lamps, bulbs over the doors, headlights. Each 8 m square knows its four strongest lamps; each lamp knows how far it sees in 512 directions, so walls and trunks throw shadows without a single shadow map.
-export const LP = { uLG: { value: null }, uLP: { value: null }, uLS: { value: null }, uLB: { value: null }, uSN1: { value: null }, uHL: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -99, 0, 0)) }, uHD: { value: Array.from({ length: 4 }, () => new T.Vector4(1, 0, 0, 0)) }, uHC: { value: Array.from({ length: 4 }, () => new T.Vector3(1, .84, .58)) }, uOA: { value: Array.from({ length: 12 }, () => new T.Vector4(0, -999, 0, 0)) }, uOB: { value: Array.from({ length: 12 }, () => new T.Vector4(1, 1, 1, 1)) } };
+export const LP = { uLG: { value: null }, uLS: { value: null }, uLB: { value: null }, uSN1: { value: null }, uHL: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -99, 0, 0)) }, uHD: { value: Array.from({ length: 4 }, () => new T.Vector4(1, 0, 0, 0)) }, uHC: { value: Array.from({ length: 4 }, () => new T.Vector3(1, .84, .58)) }, uOA: { value: Array.from({ length: 12 }, () => new T.Vector4(0, -999, 0, 0)) }, uOB: { value: Array.from({ length: 12 }, () => new T.Vector4(1, 1, 1, 1)) } };
 const LAMPS = /* glsl */`
-uniform highp sampler2D uLG,uLP,uLS; uniform vec4 uHL[4],uHD[4]; uniform vec3 uHC[4];
+uniform highp sampler2D uLG,uLS; uniform vec4 uHL[4],uHD[4]; uniform vec3 uHC[4];
 #ifdef RLN
 // whatever moves throws a shadow away from each lamp and each headlamp: riders, cars and walkers as a dozen soft ellipsoids, worked out per pixel
 float moved(vec3 p,vec3 l){ float s=1.; for(int i=0;i<OCN;i++){ vec3 c=p-uOA[i].xyz; if(dot(c,c)>150.)continue; float k=uOB[i].w,q=uOA[i].w; vec3 o=vec3(k*c.x-q*c.z,c.y,q*c.x+k*c.z)/uOB[i].xyz,d=vec3(k*l.x-q*l.z,l.y,q*l.x+k*l.z)/uOB[i].xyz; if(length(o+d)<1.45)continue; float t=-dot(o,d)/dot(d,d); if(t<=.0||t>=1.)continue; float r=length(o+d*t)+.6*smoothstep(.86,1.,t),pn=clamp(length(l)*t*.035,.05,.40); s*=.10+.90*smoothstep(1.02-pn,1.04+pn,r); } return s; }
@@ -23,7 +23,7 @@ float moved(vec3 p,vec3 l){ float s=1.; for(int i=0;i<OCN;i++){ vec3 c=p-uOA[i].
 vec3 lampSum(vec3 p,vec3 n,out vec3 dM,out vec3 cM){
   float jt=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 E=vec3(0.); dM=vec3(0.,1.,0.); cM=vec3(0.); float best=0.,sec=0.;
   ivec2 g=clamp(ivec2((vec2(p.x,-p.z)+340.)/8.),ivec2(0),ivec2(144)); vec4 id=texelFetch(uLG,g,0)+.5;
-  for(int i=0;i<4;i++){ int k=int(id[i])-1; if(k<0)break; vec4 a=texelFetch(uLP,ivec2(k,0),0),b=texelFetch(uLP,ivec2(k,1),0); vec3 l=a.xyz-p; float hd=length(l.xz),q=hd/a.w; if(q>=1.)continue;
+  for(int i=0;i<4;i++){ int k=int(id[i])-1; if(k<0)break; vec4 a=texelFetch(uLG,ivec2(k,145),0),b=texelFetch(uLG,ivec2(k,146),0); vec3 l=a.xyz-p; float hd=length(l.xz),q=hd/a.w; if(q>=1.)continue;
     float d2=dot(l,l),d=sqrt(d2),nl=dot(n,l)/d; if(nl<=-.15)continue; nl=max((nl+.15)/1.15,0.);
     float u=fract(atan(l.z,-l.x)*.1591549)*512.-.5+(jt-.5)*2.6; int i0=int(floor(u)); float f=u-floor(u); vec2 s0=texelFetch(uLS,ivec2(i0&511,k),0).rg*1.004,s1=texelFetch(uLS,ivec2((i0+1)&511,k),0).rg*1.004; float bi=q-.45/a.w,ti=q-.12/a.w;
     float w=mix(step(bi,s0.r),step(bi,s1.r),smoothstep(.2,.8,f)); if(w<=0.)continue; vec2 tk=vec2(step(ti,s0.g),step(ti,s1.g)); tk=max(tk,vec2(1.-smoothstep(.55,.12,ti-s0.g),1.-smoothstep(.55,.12,ti-s1.g))); w*=(.22+.78*mix(tk.x,tk.y,f))*moved(p,l);

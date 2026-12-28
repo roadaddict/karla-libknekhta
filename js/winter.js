@@ -3,7 +3,7 @@ import * as T from 'three';
 import { U, LP, TERR, NOISE, BK } from './core.js';
 
 const PER = 204.8, TS = 25.6, TN = 8, TRES = 2048;                       // the track map: ten centimetres a texel, wrapped, filled tile by tile
-export const WU = { uSW: { value: null }, uST: { value: null }, uTK: { value: null }, uTW: { value: new T.Vector3(0, 0, 90) }, uLN: { value: null }, uRA: { value: null }, uRB: { value: null }, uGD: { value: null }, uGN: { value: null }, uRL: { value: Array.from({ length: 14 }, () => new T.Vector4()) }, uRC: { value: Array.from({ length: 14 }, () => new T.Vector3()) } };
+export const WU = { uSW: { value: null }, uST: { value: null }, uTK: { value: null }, uTW: { value: new T.Vector3(0, 0, 90) }, uLN: { value: null }, uRA: { value: null }, uGD: { value: null }, uRL: { value: Array.from({ length: 14 }, () => new T.Vector4()) }, uRC: { value: Array.from({ length: 14 }, () => new T.Vector3()) } };
 const HD = 'precision highp sampler2D;\n';
 export const DEPTH = /* glsl */`uniform sampler2D uSW,uTK; uniform vec3 uTW;
 vec2 suv(vec2 e){return (e+340.)/1160.;} // smooth over the half-metre texels, else every drift has facets
@@ -16,13 +16,14 @@ float clod(vec2 e,float dp){ float a=textureLod(uNoise,e*.21,0.).r-.5,b=textureL
 float press(float dep,vec3 k){ return -min(dep*.80,.24)*k.r+min(.055,.012+dep*.14)*k.g; }`;
 
 export async function loadWinter(terr, tx) {
-  const data = t => { t.colorSpace = T.NoColorSpace; t.flipY = false; t.needsUpdate = true; return t; }, [S, GL, a, b, bin, LN, rd, rn] = await Promise.all([tx('data/snow.webp', 0, 0, 1), tx('data/glow.webp', 0, 0, 1), tx('snow_a.jpg', 0, 1, 4, 1), tx('snow_b.jpg', 0, 1, 4, 1), fetch('data/winter.bin').then(r => r.arrayBuffer()), tx('data/lane.webp', 0, 0, 1), tx('road_stone_d.jpg', 0, 1, 8, 1), tx('road_stone_n.jpg', 0, 1, 8, 1)]);
-  WU.uLN.value = LN; WU.uGD.value = data(rd); WU.uGN.value = data(rn); for (const t of [S, GL, LN]) { data(t); t.minFilter = T.LinearFilter; t.generateMipmaps = false; } data(a); data(b); WU.uSW.value = S; WU.uST.value = b; LP.uSN1.value = a; LP.uLB.value = GL;
+  const data = t => { t.colorSpace = T.NoColorSpace; t.flipY = false; t.needsUpdate = true; return t; }, [S, GL, a, b, bin, LN, rd] = await Promise.all([tx('data/snow.webp', 0, 0, 1), tx('data/glow.webp', 0, 0, 1), tx('snow_a.jpg', 0, 1, 4, 1), tx('snow_b.jpg', 0, 1, 4, 1), fetch('data/winter.bin').then(r => r.arrayBuffer()), tx('data/lane.webp', 0, 0, 1), tx('road_stone_d.jpg', 0, 1, 8, 1)]);
+  WU.uLN.value = LN; WU.uGD.value = data(rd); for (const t of [S, GL, LN]) { data(t); t.minFilter = T.LinearFilter; t.generateMipmaps = false; } data(a); data(b); WU.uSW.value = S; WU.uST.value = b; LP.uSN1.value = a; LP.uLB.value = GL;
   const hl = new Uint32Array(bin, 0, 1)[0], H = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, hl))), n = H.L.length, cs = H.n, gi = new Uint16Array(bin, 4 + hl, cs * cs * 4), sh = new Uint8Array(bin, 4 + hl + gi.length * 2, n * H.S * 2);
   const C = [[1, .62, .29], [1, .70, .40], [1, .74, .40], [.80, .92, 1]], L = new Float32Array(n * 8);
   const near = (t, w) => { t.minFilter = t.magFilter = T.NearestFilter; t.generateMipmaps = false; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
   H.L.forEach(([x, y, z, r, c, I], i) => { const s = r > 20; L.set([x, terr.at(x, y) + z, -y, r], i * 4); L.set([...C[c], H.PW[s ? 0 : 1] * I], (n + i) * 4); });
-  LP.uLG.value = near(new T.DataTexture(Float32Array.from(gi), cs, cs, T.RGBAFormat, T.FloatType)); LP.uLP.value = near(new T.DataTexture(L, n, 2, T.RGBAFormat, T.FloatType)); LP.uLS.value = near(new T.DataTexture(sh, H.S, n, T.RGFormat));
+  { const w = 512, q = new Float32Array(w * (cs + 2) * 4); for (let j = 0; j < cs; j++) for (let i = 0; i < cs * 4; i++) q[j * w * 4 + i] = gi[j * cs * 4 + i]; q.set(L.subarray(0, n * 4), cs * w * 4); q.set(L.subarray(n * 4), (cs + 1) * w * 4); LP.uLG.value = near(new T.DataTexture(q, w, cs + 2, T.RGBAFormat, T.FloatType)); }      // which lamps, and the lamps themselves, in one table: Macs and phones allow sixteen pictures a shader
+  LP.uLS.value = near(new T.DataTexture(sh, H.S, n, T.RGFormat));
   // the same snow for the wheels, one metre fine
   const N = 1160, c = new OffscreenCanvas(N, N), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(S.image, 0, 0, N, N); const d = x.getImageData(0, 0, N, N).data, D = new Float32Array(N * N), P = new Uint8Array(N * N); for (let i = 0; i < D.length; i++) { D[i] = (d[i * 4] / 255) ** 2 * 2.2; P[i] = d[i * 4 + 2]; }
   const depth = (X, Y) => { const u = Math.max(0, Math.min(N - 1.01, X + 339.5)), v = Math.max(0, Math.min(N - 1.01, Y + 339.5)), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * N + i; return (D[k] * (1 - f) + D[k + 1] * f) * (1 - g) + (D[k + N] * (1 - f) + D[k + N + 1] * f) * g; };
@@ -42,14 +43,14 @@ const LOOK = /* glsl */`
   vec3 LM=texture(uLN,suv(e)).rgb; float mn=smoothstep(.36,.58,LM.g+(nD.g-.5)*.16), jn=smoothstep(.93,.74,LM.g)*smoothstep(1.2,2.6,LM.b*10.2);
   if(mn>.01){
     float la=(LM.r*255.-128.)/10., la1=(texture(uLN,suv(e+vec2(1.4,0.))).r*255.-128.)/10., la2=(texture(uLN,suv(e+vec2(0.,1.4))).r*255.-128.)/10.; vec2 gd=vec2(la1-la,la2-la); gd=abs(gd.x)+abs(gd.y)>4.?vec2(0.,1.):normalize(gd+1e-4);
-    gd=normalize(mix(gd,vec2(.29,-.957)*sign(dot(gd,vec2(.29,-.957))+1e-4),step(.5,jn))); float al=dot(e,vec2(-gd.y,gd.x)), kb=LM.b*10.2, hw=abs(la)+kb; float lj=jn>.5?dot(e,gd)*.8:la; vec3 s1=N3(vec2(lj*.62,al*mix(.016,.06,step(.5,jn)))), s2=N3(vec2(lj*1.9+.4,al*mix(.13,.5,step(.5,jn)))), s3=N3(vec2(lj*4.3,al*.42)); float a=abs(la+(s1.b-.5)*.9);
+    gd=normalize(mix(gd,vec2(.29,-.957)*sign(dot(gd,vec2(.29,-.957))+1e-4),step(.5,jn))); float al=dot(e,vec2(-gd.y,gd.x)), kb=LM.b*10.2, hw=abs(la)+kb; float lj=jn>.5?dot(e,gd)*.8:la; vec3 nA2=N3(vec2(al*.031,la*.09)); vec3 s1=N3(vec2(lj*.62,al*mix(.016,.06,step(.5,jn)))), s2=N3(vec2(lj*1.9+.4,al*mix(.13,.5,step(.5,jn)))), s3=N3(vec2(lj*4.3,al*.42)); float a=abs(la+(s1.b-.5)*.9);
     float lc=hw>6.4?(a<3.5?1.75:5.15):2.5, x=abs(a-lc), rt=exp(-pow((x-.80)/.40,2.)), mid=smoothstep(1.15,1.75,x), cen=smoothstep(.45,.10,x);
     float b=.52+mix(.52*rt-.30*mid-.10*cen,.24,jn)+(s1.r-.5)*.70+(s2.g-.5)*.34+(s3.r-.5)*.09+(nC.r-.5)*.34+(nD.b-.5)*.22+(W1.r-.5)*.20-.95*smoothstep(1.75,.35,kb+(nC.g-.5)*1.3)+tk.b*.55; bare=smoothstep(.30,.66,b)*mn; float film=smoothstep(.05,.40,b);
-    vec3 R=texture(uRA,vec2(al,la)/30.).rgb, K=texture(uRB,vec2(al,la)/20.48).rgb; vec4 g0=vec4(0.); vec3 st=texture(uGD,vec2(al,la)*.8).rgb, sn=texture(uGN,vec2(al,la)*.8).rgb;
+    vec3 R=texture(uRA,vec2(al,la)/30.).rgb, K=vec3(.4,nA2.r,nA2.g); vec2 su=vec2(al,la)*.8; vec3 st=texture(uGD,su).rgb; vec2 sn=(vec2(texture(uGD,su+vec2(.0016,0.)).g,texture(uGD,su+vec2(0.,.0016)).g)-st.g)*-1.8;
     wet=clamp(.42+rt*.45+(s1.g-.5)*1.1+(nC.b-.5)*.6+smoothstep(.52,.36,R.g)*.35,0.,1.)*bare;
     float ck=smoothstep(.27,.245,K.r); vec3 tar=vec3(.118,.115,.112)*pow(st.r*2.,1.1)*pow(R.r*2.,1.2)*mix(1.,mix(.6,1.25,smoothstep(.3,.6,K.b)),smoothstep(.49,.51,K.g)); tar=mix(tar,vec3(.24,.235,.23)*(.7+.6*st.r),(1.-wet)*smoothstep(.42,.66,s2.r+(nE.g-.5)*.3)*.62); tar*=mix(1.,.40,wet)*(1.-.5*ck); tar=mix(tar,tar*vec3(1.16,1.,.80),.55*smoothstep(.35,.7,nB.b));
     float dash=hw>6.4?max(step(abs(abs(la)-.18),.06),step(abs(abs(la)-3.5),.06)*step(fract(al/9.),.34)):step(abs(la),.06)*step(fract(al/9.),.34); tar=mix(tar,vec3(.52,.52,.50)*(1.-.45*wet),dash*(1.-jn)*nk*smoothstep(.42,.62,s3.b*.5+nE.b*.5+.06)*.8);
-    vec3 mr=mix(dirt,slush,film); mr=mix(mr,mr*.70,smoothstep(.22,.50,b)*(1.-bare)); mr=mix(mr,tar,bare); road=mix(road,mr,mn); rough0=mix(rough0,mix(.55,mix(.66,.27+.22*st.g,wet),bare),mn); an=(sn.rg*2.-1.)*bare*(1.-.75*wet)*.7;
+    vec3 mr=mix(dirt,slush,film); mr=mix(mr,mr*.70,smoothstep(.22,.50,b)*(1.-bare)); mr=mix(mr,tar,bare); road=mix(road,mr,mn); rough0=mix(rough0,mix(.55,mix(.66,.27+.22*st.g,wet),bare),mn); an=sn*bare*(1.-.75*wet)*.7;
   }
   vec3 c=mix(fresh,road,tr); float edge=smoothstep(.12,.45,tr)*smoothstep(.95,.6,tr); c=mix(c,c*vec3(.88,.865,.84),edge*.4*smoothstep(.45,.6,nB.b));
   // soot settles on the banks beside the road, the lumps in them keep their clean broken faces
@@ -64,7 +65,7 @@ const LOOK = /* glsl */`
   if(nk>.35){ float t=.055; vec3 a=trk(e+vec2(t,0.)),b=trk(e-vec2(t,0.)),u=trk(e+vec2(0.,t)),v=trk(e-vec2(0.,t)); g+=smoothstep(.35,.7,nk)*vec2(press(dep,a)-press(dep,b)-.016*(a.b-b.b)*(1.-bare),press(dep,u)-press(dep,v)-.016*(u.b-v.b)*(1.-bare))/(2.*t)*1.0; }
   vec2 fn=(F1.gb*2.-1.)*.62+(F2.gb*2.-1.)*.80, tn=(W1.gb*2.-1.)*mix(1.15,.8,step(.12,wo))*(.35+.65*nk); vec2 mn2=mix(fn,tn*(1.-bare)+an,tr); mn2=mix(mn2,tn*1.1,tk.r*.7)*(1.-.92*ice)*(1.-.75*slick); mn2+=tn*sl*(.5+.9*hot);
   vec3 wn=normalize(vec3(-g.x-uSlope.x+mn2.x*.55,1.,g.y+uSlope.y-mn2.y*.55));`;
-const PARS = `${NOISE} ${DEPTH} uniform vec4 uOA[12],uOB[12]; float under(vec3 p){ float s=1.; for(int i=0;i<OCN;i++){ vec3 c=p-uOA[i].xyz; if(dot(c,c)>12.)continue; float k=uOB[i].w,q=uOA[i].w; vec2 o=vec2(k*c.x-q*c.z,q*c.x+k*c.z)/(uOB[i].xz+vec2(.16)); float h=max(uOA[i].y-uOB[i].y-p.y,0.); s*=mix(1.,smoothstep(.35,1.18,length(o)),.78*exp(-h*2.2)); } return s; } uniform sampler2D uST,uLN,uRA,uRB,uGD,uGN; uniform vec4 uRL[14]; uniform vec3 uRC[14]; varying vec3 vW; vec2 uSlope; float wWet; float wGr=1.; float wRough; vec3 wN; float wSpk;\n`;
+const PARS = `${NOISE} ${DEPTH} uniform vec4 uOA[12],uOB[12]; float under(vec3 p){ float s=1.; for(int i=0;i<OCN;i++){ vec3 c=p-uOA[i].xyz; if(dot(c,c)>12.)continue; float k=uOB[i].w,q=uOA[i].w; vec2 o=vec2(k*c.x-q*c.z,q*c.x+k*c.z)/(uOB[i].xz+vec2(.16)); float h=max(uOA[i].y-uOB[i].y-p.y,0.); s*=mix(1.,smoothstep(.35,1.18,length(o)),.78*exp(-h*2.2)); } return s; } uniform sampler2D uST,uLN,uRA,uGD; uniform vec4 uRL[14]; uniform vec3 uRC[14]; varying vec3 vW; vec2 uSlope; float wWet; float wGr=1.; float wRough; vec3 wN; float wSpk;\n`;
 const SPARK = /* glsl */`
   // frost glitter: a few grains in a thousand happen to face you
   float wS=wSpk; if(wS>0.){ vec3 V=normalize(cameraPosition-vW); vec2 cq=vec2(vW.x,-vW.z)*150.; vec2 id=floor(cq); vec3 h=fract(sin(vec3(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3)),dot(id,vec2(419.2,371.9))))*43758.5453); vec3 gN=normalize(vec3(h.x-.5,.75,h.y-.5)); vec3 Hh=normalize((vec4(directLight.direction,0.)*viewMatrix).xyz+V); float s=smoothstep(.9965,.9995,dot(gN,Hh))*step(.55,h.z)*smoothstep(.5,.2,length(fract(cq)-.5)); reflectedLight.directSpecular+=directLight.color*s*wS*1.7; }
