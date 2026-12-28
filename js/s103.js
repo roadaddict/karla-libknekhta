@@ -1,6 +1,7 @@
 // Ulitsa Dekabrskikh Sobytiy from Deputatskaya to house 103, after the Yandex panoramas of 29 September 2010 and the air pictures of May 2006 and March 2010:
 // the red brick house 103 with its shops, kiosks and six entrances on the yard side, the double tram track with its poles and wires, the grey houses 105A, 107A, 92A and the brick 109.
 import * as T from 'three';
+import { WINTER } from './core.js';
 
 // frame of house 103: u metres along the street from its south-east end to the north-west, v metres from the street front towards the yard
 const C0 = [-37.97, 648.96], D = [-.79965, .60047], N = [.60047, .79965], LEN = 108.9, DEP = 11.6, AN = Math.atan2(D[1], D[0]);
@@ -10,7 +11,7 @@ export const QUEST103 = { at: H(47.5, DEP + 2.7), door: H(47, DEP), out: N, park
 const sm = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
 // tram tracks (OSM), joined to the ends drawn in tank.js, a little closer to the pavement by house 103
 const near = q => { const s = 1.6 * sm((10 - q[0]) / 60); return [q[0] + N[0] * s, q[1] + N[1] * s]; };
-const TR = [[[380, 325], [345, 351], [337, 357], [281, 398], [261, 413], [237, 430], [151, 494], [147, 497], [109, 524], [102, 530], [11, 597], [3, 602], [-50, 642], [-63, 650], [-140, 708], [-190, 743]], [[377, 323], [343, 348], [279, 395], [259, 410], [235, 428], [148, 491], [145, 494], [107, 522], [100, 527], [9, 594], [1, 600], [-52, 639], [-65, 648], [-142, 705], [-192, 740]]].map(t => t.map(near));
+export const TR = [[[380, 325], [345, 351], [337, 357], [281, 398], [261, 413], [237, 430], [151, 494], [147, 497], [109, 524], [102, 530], [11, 597], [3, 602], [-50, 642], [-63, 650], [-140, 708], [-190, 743]], [[377, 323], [343, 348], [279, 395], [259, 410], [235, 428], [148, 491], [145, 494], [107, 522], [100, 527], [9, 594], [1, 600], [-52, 639], [-65, 648], [-142, 705], [-192, 740]]].map(t => t.map(near));
 const ROAD = [[376, 309], [338, 341], [321, 355], [276, 390], [264, 399], [231, 424], [142, 490], [104, 517], [69, 543], [5, 586], [-50, 629], [-78, 649], [-115, 676], [-152, 703], [-200, 738]];
 const PIPES = [17.2, 37.1, 54.5, 71.3, 90], STREET_TREES = [2.6, 22.5, 29, 47.8, 58.3, 63.8, 72.7, 80.4, 88, 92.6, 97.5, 103.5, -7.5, -14, -22, -29.5, -36];
 const KIOSK = [[5.2, 9.2, -6.4, -4.1], [-1.2, 1.9, -6.2, -4.3], [13.7, 18.2, -6.2, -4.0]];
@@ -158,7 +159,7 @@ export function buildS103({ W, terr, B0, quad, box, rod, lin, L, F, sign, group,
   { const m = [], dirt = ['#8f7f68', '#998a70', '#857a5e', '#a08f76'], asp = '#74706a', slab = '#8d8a82';
     for (let i = 1; i < n0; i++) { const a = [TK[1][i - 1], TK[1][i], TK[0][i], TK[0][i - 1]], da = dirs[1][i - 1], db = dirs[1][i], O = (p, d, w) => [p[0] + d[1] * w, p[1] - d[0] * w], X = (a[0][0] + a[1][0]) / 2, y = (p, h = .05) => [p[0], hz(...p) + h, p[1]], [u] = loc(X, (a[0][1] + a[1][1]) / 2), pv = paved(X), sl = u > 30 && u < 34.5 || u > 5.5 && u < 9.5 || u > -12.5 && u < -4;
       const e = pv ? 1.2 : 1.45, q = [O(a[0], da, -e), O(a[1], db, -e), O(a[2], dirs[0][i], e), O(a[3], dirs[0][i - 1], e)], B = B0(X, a[0][1]), mid = (p, r, t) => [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t], P4 = [0, .25, .5, .75, 1];
-      for (let k = 1; k < 5; k++) { const p0 = mid(q[0], q[3], P4[k - 1]), p1 = mid(q[1], q[2], P4[k - 1]), p2 = mid(q[1], q[2], P4[k]), p3 = mid(q[0], q[3], P4[k]); quad(B, y(p0), y(p3), y(p2), y(p1), pv ? L.GPL : sl ? L.CL : L.GPL, col(sl ? slab : pv ? asp : dirt[(i * 7 + k * 3) % 4]), sl ? 2 : 2.8); m.length = 0; }
+      if (!WINTER || sl) for (let k = 1; k < 5; k++) { const p0 = mid(q[0], q[3], P4[k - 1]), p1 = mid(q[1], q[2], P4[k - 1]), p2 = mid(q[1], q[2], P4[k]), p3 = mid(q[0], q[3], P4[k]); quad(B, y(p0), y(p3), y(p2), y(p1), pv ? L.GPL : sl ? L.CL : L.GPL, col(sl ? slab : pv ? asp : dirt[(i * 7 + k * 3) % 4]), sl ? 2 : 2.8); m.length = 0; }
       // rails: a worn head on a rusty side
       for (const j of [0, 1]) for (const o of [-.762, .762]) { const f = pv || sl ? .062 : .115, A = w => { const p = O(TK[j][i - 1], dirs[j][i - 1], o + w); return [p[0], hz(...p) + f, p[1]]; }, C = w => { const p = O(TK[j][i], dirs[j][i], o + w); return [p[0], hz(...p) + f, p[1]]; }, dn = (p, h) => [p[0], p[1] - h, p[2]]; quad(B, A(-.036), A(.036), C(.036), C(-.036), L.PLAST, col('#8b8d8f'), 1); const r = col('#4a3a2e'); quad(B, dn(A(-.036), .08), A(-.036), C(-.036), dn(C(-.036), .08), L.PLAST, r, 1); quad(B, A(.036), dn(A(.036), .08), dn(C(.036), .08), C(.036), L.PLAST, r, 1); } } }
   // poles in pairs with span wires; street lamps on them

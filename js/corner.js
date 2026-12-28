@@ -10,6 +10,8 @@ import { buildKinder } from './kinder.js';
 import { buildWest } from './west.js';
 import { buildTank } from './tank.js';
 import { buildS103 } from './s103.js';
+import { buildCross } from './cross.js';
+import { buildSquares } from './squares.js';
 
 export function buildCorner({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, fit }) {
   const solids = [], by = id => W.bld.find(b => b.id === id), mtl = L.CORR + F.METAL;
@@ -97,6 +99,8 @@ export function buildCorner({ W, terr, B0, quad, box, rod, lin, L, F, sign, grou
   buildKinder({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, wall, mtl, fit, solids });
   buildTank({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, solids, mtl });
   buildS103({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, fit, solids, wall, rail, mtl });
+  buildCross({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, fit, solids, wall, rail, mtl });
+  buildSquares({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, fit, solids, wall, rail, mtl });
   const school = buildSchool({ W, terr, B0, quad, box, rod, lin, L, F, sign, by, wall, rail, mtl, put, fit, solids }); if (school) beds.push(...school.beds);
   return { solids, beds, mast, school };
 }

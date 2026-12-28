@@ -50,6 +50,18 @@ details{margin-top:14px;font-size:14px;color:#cfc9b8;max-width:78ch}summary{curs
 #tleft{position:fixed;z-index:4;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:44px;font-weight:700;color:#ffb414;text-shadow:0 2px 6px #000a}
 .talking #t-throw,.talking #t-gas,.talking #t-brake,.talking #t-steer{opacity:.25}
 #talk[hidden],#tip[hidden]{display:none}
+/* loading: drawn scenes from the district, two layers that drift apart, and one job on each */
+#art{position:fixed;inset:0;overflow:hidden;background:#0d0f14;transition:opacity 1.1s;z-index:0}.ready #art{opacity:0;pointer-events:none}.gone #art{display:none}#title{z-index:3}
+.sl{position:absolute;inset:0;opacity:0;transition:opacity .45s}.sl.on{opacity:1}.sl img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:var(--x,60%) 50%;will-change:transform}
+.sl.on .b{animation:pb 8s linear both}.sl.on .f{animation:pf 8s linear both}.sl.r.on .b{animation-direction:reverse}.sl.r.on .f{animation-direction:reverse}
+@keyframes pb{from{transform:scale(1.10) translateX(-1.6%)}to{transform:scale(1.14) translateX(1.6%)}}@keyframes pf{from{transform:scale(1.12) translateX(2.2%)}to{transform:scale(1.22) translateX(-2.6%)}}
+#job{position:fixed;z-index:4;right:max(clamp(20px,5vw,72px),env(safe-area-inset-right));top:max(clamp(20px,5vh,54px),env(safe-area-inset-top));width:min(560px,46vw);text-align:right;transition:opacity .5s;pointer-events:none}.ready #job{opacity:0}
+#job b{display:block;font-size:clamp(32px,4.6vw,68px);line-height:1;font-weight:700;text-transform:uppercase;text-wrap:balance;text-shadow:0 3px 0 #14080a,0 0 22px #000b}#job p{margin:10px 0 0;font-size:clamp(15px,1.4vw,20px);text-shadow:var(--sh)}#job i{display:inline-block;margin-top:14px;padding:3px 14px 5px;font:700 clamp(24px,2.6vw,38px)/1.1 Oswald,"Arial Narrow",Arial,sans-serif;background:var(--gold);color:#1c1204;transform:rotate(-2deg)}
+#job.in b{animation:jb .5s cubic-bezier(.2,.9,.2,1) both}#job.in p{animation:jb .5s .08s cubic-bezier(.2,.9,.2,1) both}#job.in i{animation:ji .45s .22s cubic-bezier(.2,1.5,.4,1) both}@keyframes jb{from{opacity:0;transform:translateX(70px)}}@keyframes ji{from{opacity:0;transform:rotate(-2deg) scale(2.1)}}
+body:not(.ready) #title{background:linear-gradient(0deg,#0b0d12f2 0,#0b0d12b0 34%,#0b0d1200 74%)}
+body:not(.ready) h1{font-size:clamp(26px,3.4vw,46px)}body:not(.ready) :is(#intro,.keys,.touchonly,details,.row){display:none}
+body:not(.ready) .veh{margin-top:14px;max-width:470px}body:not(.ready) .veh button{display:flex;align-items:center}body:not(.ready) .veh img{width:92px;flex:none}body:not(.ready) .veh span{padding:5px 10px;font-size:13px}body:not(.ready) .veh b{font-size:17px}body:not(.ready) #loading{margin-top:12px;width:min(470px,100%)}body:not(.ready) .sea button{font-size:14px;padding:7px 12px}
+@media(max-width:760px),(max-height:560px){#job{width:min(440px,76vw)}#job b{font-size:clamp(25px,5.4vw,40px)}}@media(max-width:430px){body:not(.ready) .veh img{width:62px}body:not(.ready) .veh span{font-size:12px;padding:4px 8px}}
 </style>
 </head>
 <body>
@@ -61,14 +73,30 @@ details{margin-top:14px;font-size:14px;color:#cfc9b8;max-width:78ch}summary{curs
 <div class="hud" id="toast" role="status"></div>
 <div class="hud" id="big"><div id="big1"></div><div id="big2"></div></div>
 <div class="t" id="t-steer" aria-label="Steer"><div id="t-knob"></div></div><div class="t" id="t-gas">Gas</div><div class="t" id="t-brake">Brake</div><div class="t" id="t-throw">Throw</div><button class="t" id="t-pause">Pause</button>
+<div id="art" aria-hidden="true"></div><div id="job" aria-live="off"><b></b><p></p><i></i></div>
 <main id="title">
   <h1>Карла Либкнехта, 130А</h1>
   <p id="intro">Irkutsk, five past eight, just after the rain. A crate of empty beer bottles rattles behind you. The lads squat in every yard and on the hood of an old Lada, waiting for them. Do the round and be at School №14 before nine.</p>
+  <p id="found" hidden></p>
   <div id="loading"><div id="loadmsg">Starting</div><div><i id="bar"></i></div></div>
   <div class="veh" id="veh" role="group" aria-label="What to ride"><button id="v-jawa" aria-pressed="true"><img src="img/jawa.webp" width="480" height="270" alt=""><span><b>Jawa</b>with the sidecar</span></button><button id="v-niva" aria-pressed="false"><img src="img/niva.webp" width="480" height="270" alt=""><span><b>Niva 2121</b>old, rusty, goes anywhere</span></button></div>
   <div class="q sea" style="margin-top:12px" role="group" aria-label="Season"><button id="s-autumn" aria-pressed="true">Autumn morning</button><button id="s-winter" aria-pressed="false">Winter evening</button></div>
-  <div class="row"><button id="go" hidden disabled>Start riding</button><div class="q" role="group" aria-label="Graphics"><button id="q-medium">Medium</button><button id="q-high">High</button></div><div class="q"><button id="q-fps" aria-pressed="false">Frame rate</button></div></div>
+  <div class="row"><button id="go" hidden disabled>Start riding</button><div class="q"><button id="q-fps" aria-pressed="false">Frame rate</button></div></div>
   <script>
+  // Pictures and jobs while the street loads
+  (function () {
+    var W = /[?&]winter/.test(location.search); try { if (!W && !/[?&]autumn/.test(location.search)) W = localStorage.getItem('kl130a-season') === 'winter'; } catch (e) { }
+    var J = [['wall', 'Найди граффити BTCREW', 'Большая каменная стена где-то на Декабрьских Событий', '+100 ₽', 40], ['cat', 'Верни Мурку домой', 'Рыжая, на груди белое. Тётя Валя ждёт у подъезда', '+120 ₽', 55], ['side', 'Покажи занос', 'Серёжка в коляске и хочет боком, как в кино', '+100 ₽', 60], ['friend', 'Забери одноклассника', 'Декабрьских Событий, 103. На «Ниве» места всем хватит', '+300 ₽', 55], ['lads', 'Развези бутылки', 'Пацаны на корточках ждут в каждом дворе', 'до 09:00', 55], ['bath', 'Увези чугунную ванну', 'На крыше «Нивы». Она выдержит. Наверное', '+350 ₽', 60], ['cop', 'Уйди от участкового', 'Три звезды, и за тобой едет уазик с мигалкой', '+40 ₽', 50]];
+    if (W) { J[4][3] = 'до 19:00'; J = [J[3], J[2], J[6], J[0], J[1], J[4], J[5]]; }
+    var A = document.getElementById('art'), B = document.getElementById('job'), n = 0, old = null, T = 0;
+    function show() {
+      if (document.body.classList.contains('ready')) { setTimeout(function () { document.body.classList.add('gone'); A.textContent = ''; }, 1300); return; }
+      var j = J[n % J.length], d = document.createElement('div'), left = 2; d.className = 'sl' + (n % 2 ? ' r' : ''); d.style.setProperty('--x', j[4] + '%'); n++;
+      ['b', 'f'].forEach(function (k) { var m = new Image(); m.className = k; m.alt = ''; m.onload = m.onerror = function () { if (--left) return; A.append(d); void d.offsetWidth; d.classList.add('on'); if (old) { var o = old; o.classList.add('out'); setTimeout(function () { o.remove(); }, 600); } old = d; B.classList.remove('in'); B.children[0].textContent = j[1]; B.children[1].textContent = j[2]; B.children[2].textContent = j[3]; void B.offsetWidth; B.classList.add('in'); clearTimeout(T); T = setTimeout(show, 5200); }; m.src = 'img/l_' + j[0] + '_' + k + '.webp'; d.append(m); });
+      clearTimeout(T); T = setTimeout(show, 12000);
+    }
+    show();
+  })();
   // These work from the first moment, long before the street has loaded; the game reads PICK when it is ready.
   (function () {
     var $ = function (i) { return document.getElementById(i); }, put = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } }, V = ['jawa', 'niva'], k = null;
@@ -80,7 +108,6 @@ details{margin-top:14px;font-size:14px;color:#cfc9b8;max-width:78ch}summary{curs
     $('s-winter').setAttribute('aria-pressed', String(W)); $('s-autumn').setAttribute('aria-pressed', String(!W));
     if (W) { $('intro').textContent = 'Irkutsk, 27 December, five past six in the evening, twenty below. Lamps, snow up to the knee, a crate of empty beer bottles in the sidecar. The lads still squat in every yard. Do the round and be home at 130A before seven.'; $('clock').textContent = '18:05'; }
     ['autumn', 'winter'].forEach(function (n) { $('s-' + n).addEventListener('click', function () { if ((n === 'winter') === W) return; put('kl130a-season', n); var kept = false; try { kept = localStorage.getItem('kl130a-season') === n; } catch (e) { } if (kept && !/[?&](winter|autumn)/.test(location.search)) location.reload(); else location.href = location.pathname + (kept ? '' : '?' + n); }); });
-    ['medium', 'high'].forEach(function (q) { $('q-' + q).addEventListener('click', function () { put('kl130a-q3', q); location.reload(); }); });
   })();
   </script>
   <p class="keys">W A S D or arrows to ride, Space handbrake (with steering: slide), Q looks back, E throws a bottle, T talks, H horn, R back to the road, P pause, M sound, I frame rate</p>

@@ -1,5 +1,6 @@
 // Parked cars and live traffic. Two levels of detail per model, colours per instance.
 import * as T from 'three';
+import { WINTER, NIGHTGLASS } from './core.js';
 export const CAR_COL = ['#c9cbca', '#dcdcd8', '#1a1c1f', '#5b6066', '#8d9296', '#7a1518', '#1f3a63', '#d8d6cf', '#2b2e31', '#4a6a86', '#a9aba8', '#2f4a3a'];
 // lacquer: a second, sharp reflection of the sky over the paint, strongest at glancing angles
 const COAT = s => s.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -10,7 +11,7 @@ const COAT = s => s.replace('#include <lights_fragment_end>', `#include <lights_
 const KINDS = { mark2: [0, 1, 4, 8, 3, 6], chaser: [0, 1, 4, 2, 5], corolla: [1, 7, 0, 9, 4], tercel: [1, 0, 4, 9, 7], passat: [5, 8, 1, 6, 11, 4], passat2: [6, 5, 7, 10, 11], e34: [2, 6, 4, 11, 5], e30: [5, 1, 2, 9], vaz8: [5, 1, 9, 10, 11, 7], volga: [1, 2, 7, 3, 10], m2141: [7, 9, 5, 11, 1], uaz: [1], gazel: [1, 1, 7, 0], paz: [1] };
 export const LONG = { gazel: 5.5, paz: 7 }, halfLen = k => (LONG[k] || 4.6) / 2, carTint = (k, c) => { const l = KINDS[k]; return new T.Color(CAR_COL[l ? l[c % l.length] : c]); };
 const FLEET = () => {
-  const m = new T.MeshStandardMaterial({ side: T.DoubleSide, metalness: .1 }), g = new T.MeshStandardMaterial({ color: 0x0b0f11, roughness: .05, metalness: 0, transparent: true, opacity: .5, depthWrite: false, side: T.DoubleSide }); m.customProgramCacheKey = () => 'fleet'; g.customProgramCacheKey = () => 'fleetglass';
+  const m = new T.MeshStandardMaterial({ side: T.DoubleSide, metalness: .1 }), g = new T.MeshStandardMaterial({ color: 0x0b0f11, roughness: .05, metalness: 0, transparent: true, opacity: .5, depthWrite: false, side: T.DoubleSide }); m.customProgramCacheKey = () => 'fleet'; if (WINTER) { m.defines = { ...m.defines, SNOWK: 'step(.5,vPt)*smoothstep(.62,.72,vLp.y)' }; g.defines = { ...g.defines, SNOWK: '.55' }; } g.customProgramCacheKey = () => 'fleetglass';
   m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aP;attribute float aQ;varying float vQ;varying float vPt;varying vec3 vB;varying vec3 vI;varying vec2 vS;').replace('#include <uv_vertex>', `#include <uv_vertex>
 vQ=aQ;vPt=aP.a;vB=aP.rgb*aP.rgb;vI=vec3(1.);vS=vec2(0.);
@@ -23,7 +24,7 @@ vS.y=hh;
 float gl=tq*(1.-smoothstep(.008,.02,mx))*min(1.,step(vMapUv.x,.4999)*step(vMapUv.y,.4999)+rv); gR=mix(gR,.05,gl);
 float n=sin(vLp.x*7.+vS.y*40.+sin(vLp.y*11.+vLp.z*5.)*1.7)*.5+.5; float dz=smoothstep(.62+.16*n,.16,vLp.y)*(.35+.5*fract(vS.y*7.3))*step(.02,mx); c=mix(c,vec3(.155,.128,.098),dz*.8); gR=mix(gR,.8,dz); diffuseColor.rgb*=c; }`).replace('#include <color_fragment>', '').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;'); s.fragmentShader = COAT(s.fragmentShader).replaceAll('COATK', 'smoothstep(.45,.28,gR)');
   };
-  g.onBeforeCompile = s => { s.fragmentShader = COAT(s.fragmentShader).replaceAll('COATK', '1.').replace('#include <opaque_fragment>', 'diffuseColor.a=clamp(diffuseColor.a+dot(outgoingLight,vec3(.45)),0.,1.);\n#include <opaque_fragment>'); }; return { m, g };
+  g.onBeforeCompile = s => { s.fragmentShader = COAT(s.fragmentShader).replaceAll('COATK', '1.').replace('#include <opaque_fragment>', NIGHTGLASS + 'diffuseColor.a=clamp(diffuseColor.a+dot(outgoingLight,vec3(.45)),0.,1.);\n#include <opaque_fragment>'); }; return { m, g };
 };
 // packed models: header, then 20 bytes a vertex (position, normal, roughness, colour, paint flag, uv) and 16-bit indices
 export function unpack(b) { const n = new Uint32Array(b, 0, 1)[0], H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o0 = 4 + n; return H.map(h => { if (h.c) return h; const S = new Int16Array(b, o0 + h.o, h.v * 10), N8 = new Int8Array(b, o0 + h.o, h.v * 20), U = new Uint16Array(b, o0 + h.o, h.v * 10), P = new Float32Array(h.v * 3), N = new Float32Array(h.v * 3), V = new Float32Array(h.v * 2); for (let i = 0; i < h.v; i++) { for (let c = 0; c < 3; c++) { P[i * 3 + c] = S[i * 10 + c] / 8000; N[i * 3 + c] = N8[i * 20 + 8 + c] / 127; } V[i * 2] = U[i * 10 + 8] / 65535; V[i * 2 + 1] = U[i * 10 + 9] / 65535; } return { k: h.k, P, N, U: V, I: new Uint16Array(b, o0 + h.io, h.i) }; }); }
