@@ -46,12 +46,12 @@ export async function loadHumans(q) {
 export function crowd(D, q, max = 128) {
   const group = new T.Group(), data = new Float32Array(ROW * max * 4), tex = new T.DataTexture(data, ROW, max, T.RGBAFormat, T.FloatType); tex.minFilter = tex.magFilter = T.NearestFilter; tex.generateMipmaps = false; const all = [], ups = { value: tex };
   const HT = { value: 0 }, mat = new T.MeshStandardMaterial({ roughness: .8 }); mat.defines = { NMAP: '', NOSNOW: '' }; mat.onBeforeCompile = s => {
-    s.uniforms.HT = HT; s.uniforms.uPose = ups; s.uniforms.uCol = { value: D.col }; s.uniforms.uNrm = { value: D.nrm };
+    s.uniforms.HT = HT; s.uniforms.uTB = U.tb; s.uniforms.uTD = U.td; s.uniforms.uPose = ups; s.uniforms.uCol = { value: D.col }; s.uniforms.uNrm = { value: D.nrm };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN).replace('#include <beginnormal_vertex>', 'mat4 sk=skin();vec3 objectNormal=normalize(mat3(sk)*normal);vU=vec3(aUv,lay());vF=aF;vTint=iT;').replace('#include <begin_vertex>', WINTER ? `vZ=aZ;vBP=position;float pu=aF<.5?.030*aZ.x+.010*aZ.y+.007*aZ.z+.014*aZ.w:aF>3.5?.017*aZ.x+.022*aZ.y:0.;vec3 transformed=(sk*vec4(position+normal*pu,1.)).xyz;` : 'vec3 transformed=(sk*vec4(position,1.)).xyz;');
     if (WINTER) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aZ;varying vec4 vZ;varying vec3 vBP;\n'); }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform lowp sampler2DArray uCol; varying vec3 vU; varying vec4 vTint; varying float vF; float skinK;
-      uniform lowp sampler2DArray uNrm; uniform float HT;
+      uniform lowp sampler2DArray uNrm; uniform float HT; ${WINTER ? 'uniform vec4 uTB; uniform vec2 uTD;' : ''}
       ${WINTER ? COAT : ''}
       vec3 hueR(vec3 c,float a){ const vec3 k=vec3(.57735); float co=cos(a); return c*co+cross(k,c)*sin(a)+k*dot(k,c)*(1.-co); }`)
       .replace('#include <map_fragment>', `vec4 tx=texture(uCol,vU); bool hair=vF>.5&&vF<1.5,eye=vF>1.5&&vF<2.5,face=vF>1.5&&vF!=3.; skinK=0.;
@@ -70,7 +70,8 @@ export function crowd(D, q, max = 128) {
           // cloth: the nap stands up from the weave and catches light at the edges, from the sky as well as from the sun or a lamp
           float nap=pow(1.-nv,3.); vec3 fz=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),.35)+.022; reflectedLight.directDiffuse+=sl*fz*nap*cl*(.16*clamp(nl*.6+.4,0.,1.)+.34*bk*bk);
           reflectedLight.indirectDiffuse*=1.+cl*(1.15*pow(1.-nv,2.4)-.10); reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(1.07,.985,.95),skinK);
-          if(hair)reflectedLight.directDiffuse+=sl*diffuseColor.rgb*(.10+.55*bk*bk*bk)*nap; }`);
+          if(hair)reflectedLight.directDiffuse+=sl*diffuseColor.rgb*(.10+.55*bk*bk*bk)*nap; }${WINTER ? `
+        if(uTB.w>.5){ vec3 d=cameraPosition-vViewPosition*mat3(viewMatrix)-uTB.xyz; if(d.y>-.2&&d.y<3.3&&abs(d.x*uTD.x-d.z*uTD.y)<7.7&&abs(d.x*uTD.y+d.z*uTD.x)<1.35){ float up=inverseTransformDirection(geometryNormal,viewMatrix).y; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.88,.68)*(.62+.45*up)*.95; } }      // sitting in a lit tram` : ''}`);
   }; mat.customProgramCacheKey = () => 'human4';
   const dep = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); dep.onBeforeCompile = s => { s.uniforms.uPose = ups; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN).replace('#include <begin_vertex>', 'vec3 transformed=(skin()*vec4(position,1.)).xyz;if(aF>.5&&aF<1.5)transformed=vec3(0.,-900.,0.);'); }; dep.customProgramCacheKey = () => 'humanD3';
   const sets = D.who.map((w, wi) => w.g.map(g0 => { if (!g0) return null; const cap = 40, g = new T.InstancedBufferGeometry(); for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); g.setIndex(g0.index); const R = new T.InstancedBufferAttribute(new Float32Array(cap * 2), 2), C = new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4); g.setAttribute('iR', R); g.setAttribute('iT', C); g.instanceCount = 0; const m = new T.Mesh(g, mat); m.customDepthMaterial = dep; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; group.add(m); return { m, g, R, C, n: 0, cap }; }));

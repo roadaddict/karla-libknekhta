@@ -12,6 +12,7 @@ import { buildTank } from './tank.js';
 import { buildS103 } from './s103.js';
 import { buildCross } from './cross.js';
 import { buildSquares } from './squares.js';
+import { tramRails } from './tram.js';
 
 export function buildCorner({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, fit }) {
   const solids = [], by = id => W.bld.find(b => b.id === id), mtl = L.CORR + F.METAL;
@@ -98,6 +99,7 @@ export function buildCorner({ W, terr, B0, quad, box, rod, lin, L, F, sign, grou
   for (const [x0, y0, x1, y1] of [[-60, 94, 45, 119], [-60, 95.2, 45, 120.2], [-60, 99, 45, 124], [-60, 100.2, 45, 125.2], [-33, 168, 20, 42], [-31.5, 168, 21.5, 42]]) tie([x0, terr.at(x0, y0) + 6.1, y0], [x1, terr.at(x1, y1) + 6.1, y1], .25); { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(w0, 3)); const l = new T.LineSegments(g, new T.LineBasicMaterial({ color: 0x15161a, transparent: true, opacity: .8 })); l.frustumCulled = false; group.add(l); }
   buildKinder({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, wall, mtl, fit, solids });
   buildTank({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, solids, mtl });
+  tramRails({ terr, B0, quad, rod, lin, L, group, solids, mtl });
   buildS103({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, fit, solids, wall, rail, mtl });
   buildCross({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, fit, solids, wall, rail, mtl });
   buildSquares({ W, terr, B0, quad, box, rod, lin, L, F, sign, group, fit, solids, wall, rail, mtl });
