@@ -118,11 +118,11 @@ function cityMaterial(arr) {
           float n0=texture(uWR,vec2(vW.x*.9+vW.z*.7,vW.y*.12)).r; float dr=exp(-SQ((dx+.02)/.055))+.35*exp(-SQ((dx-.16)/.05)); dr*=step(0.,be)*exp(-be/(.35+1.1*n0)); c*=1.-.42*dr*smoothstep(.25,.7,n0+.2); c=mix(c,c*vec3(1.10,1.04,.94),step(0.,be)*step(dx,0.)*exp(-be/.18)*.6); c*=1.-.20*step(0.,be)*step(dx,.05)*exp(-be/.07);
           if(sd>120.&&sd<200.)c*=1.-.50*exp(-max(H2-yb,0.)/.42)*smoothstep(1.75,1.35,abs(vC.x)); else if(sd>200.)c*=.62; else if(sd>60.)c*=1.-.46*exp(-max(H2-yb,0.)/.38); }
         // years of weather: stains, rain runs under every ledge, blooms on brick, splashed earth and damp along the foot
-        { vec3 gn=normalize(cross(dFdx(vW),dFdy(vW))); float up=abs(gn.y),k=(1.-smoothstep(.35,.7,up))*(1.-gGl)*(fl>2.5&&fl<3.5?.45:1.); vec2 h2=normalize(vec2(-gn.z,gn.x)+1e-5); float u=dot(vW.xz,h2); vec3 w=texture(uWR,vec2(u,-vW.y)/9.).rgb,w2=texture(uWR,vec2(u,-vW.y)/23.7+.37).rgb; float ln=dot(c,vec3(.3,.6,.1));
+        { vec3 gn=normalize(cross(dFdx(vW),dFdy(vW))); float up=abs(gn.y),k=(1.-smoothstep(.35,.7,up))*(1.-gGl)*(fl>2.5&&fl<3.5?.45:1.); vec2 h2=normalize(vec2(-gn.z,gn.x)+1e-5); float u=dot(vW.xz,h2); if(k>.003){ vec3 w=texture(uWR,vec2(u,-vW.y)/9.).rgb,w2=texture(uWR,vec2(u,-vW.y)/23.7+.37).rgb; float ln=dot(c,vec3(.3,.6,.1));
           float st=mix(w.r,w2.r,.5); c*=mix(1.,.58+.86*st,k); c=mix(c,vec3(ln)*vec3(1.05,1.,.92),k*smoothstep(.5,.15,st)*.35); c*=1.-k*min(1.,w.g*.62+w2.g*.40)*(.35+.9*z1.b);
           if(ly>1.5&&ly<2.5){ c=mix(c,vec3(.40,.37,.33),k*w.b*.38); c*=mix(1.,.80+.40*fract(sin(dot(floor(vec2(su.x*5.6+.5*mod(floor(su.y*20.),2.),su.y*20.)),vec2(12.99,78.23)))*4375.5),.55*(1.-smoothstep(.02,.12,fwidth(su.y)))); }
           else c=mix(c,c*vec3(.62,.60,.55),k*w.b*.55);
-          float ft=vW.y-texture(uBT,(vec2(vW.x,-vW.z)+341.25)/1162.5).r; float sp=k*smoothstep(.95,.05,ft+(z3.g-.5)*.8)*step(-.6,ft); c=mix(c,c*vec3(.66,.58,.48),sp*.75); c=mix(c,vec3(.040,.052,.020)*(.6+z3.r),k*smoothstep(.42,.05,ft+(z3.b-.5)*.5)*smoothstep(.45,.62,z1.r)*.55); }
+          float ft=vW.y-texture(uBT,(vec2(vW.x,-vW.z)+341.25)/1162.5).r; float sp=k*smoothstep(.95,.05,ft+(z3.g-.5)*.8)*step(-.6,ft); c=mix(c,c*vec3(.66,.58,.48),sp*.75); c=mix(c,vec3(.040,.052,.020)*(.6+z3.r),k*smoothstep(.42,.05,ft+(z3.b-.5)*.5)*smoothstep(.45,.62,z1.r)*.55); } }
         diffuseColor.rgb*=c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(clamp(nr.b*.92,.2,1.),.05,gGl); if(fl>2.5&&fl<3.5)roughnessFactor=clamp(nr.b*.75,.30,.8);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=fl>2.5&&fl<3.5?.35:0.;')

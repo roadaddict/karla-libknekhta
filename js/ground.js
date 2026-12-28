@@ -37,10 +37,12 @@ export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot, road) {
       // Asphalt from scans: 1.25 m of stone and bitumen close up, 30 m of a real road for marks and dips, 20 m of grown cracks and cut-out repairs.
       // age 0 = relaid, 1 = never touched since it was laid. h comes back in millimetres, so water can find the low places.
       void tarmac(vec2 e,float rr,float age,float track,float fw,vec3 nB,vec3 nC,float keep,out vec3 c,out vec3 n,out float h,out float crk){
-        vec2 q=rfr(e); vec3 A=texture(uRA,q/30.,1.3).rgb; float swap=smoothstep(.44,.56,nB.r+(nC.g-.5)*.25); vec3 A2=texture(uRA,q.yx/41.3+.37,1.0).rgb; A=mix(A,A2,swap);
-        vec3 B=texture(uRB,q/20.48).rgb,s,t; lay(0.,q*.8,s,n);
+        vec2 q=rfr(e); vec3 A=texture(uRA,q/30.,1.3).rgb; float swap=smoothstep(.44,.56,nB.r+(nC.g-.5)*.25); if(swap>0.)A=mix(A,texture(uRA,q.yx/41.3+.37,1.0).rgb,swap);
+        vec3 B=texture(uRB,q/20.48).rgb,s,t;
         #ifndef LITE
-        lay(0.,(R2*q)*.53+.31,c,t); float w2=smoothstep(.42,.58,nC.b); s=mix(s,c,w2); n=mix(n,vec3(t.rg*R2-(vec2(.5)*R2-vec2(.5)),t.b),w2);
+        float w2=smoothstep(.42,.58,nC.b); if(w2<1.)lay(0.,q*.8,s,n); if(w2>0.){ lay(0.,(R2*q)*.53+.31,c,t); t=vec3(t.rg*R2-(vec2(.5)*R2-vec2(.5)),t.b); if(w2<1.){ s=mix(s,c,w2); n=mix(n,t,w2); } else { s=c; n=t; } }
+        #else
+        lay(0.,q*.8,s,n);
         #endif
         float sdf=(B.r-.25)*.12, gone=(1.-age)*.034+smoothstep(.60,.38,nB.b+(nC.r-.5)*.4)*.026, aa=max(.0022,fw*.55), nearK=smoothstep(.16,.03,fw);
         float pd=(B.g-.5)*.16, pin=smoothstep(-aa,aa,pd)*keep; sdf+=gone+pin*.05;
@@ -52,7 +54,7 @@ export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot, road) {
         c*=1.-.13*track; n.b=mix(n.b,n.b-.09,track); h-=track*3.5*age;
         crk=clamp(.5-sdf/(aa*2.),0.,1.)*nearK; float lip=smoothstep(.034,.0,sdf)*(1.-crk)*nearK; c*=1.+.13*lip;
         #ifndef LITE
-        float s2=(texture(uRB,(q+vec2(.013,.006))/20.48).r-.25)*.12+gone+pin*.05+gt*.03; c*=1.+clamp((s2-sdf)*26.,-.22,.22)*smoothstep(.03,.004,sdf)*nearK;      // the far lip of a crack catches the sun
+        float lp2=smoothstep(.03,.004,sdf)*nearK; if(lp2>0.){ float s2=(texture(uRB,(q+vec2(.013,.006))/20.48).r-.25)*.12+gone+pin*.05+gt*.03; c*=1.+clamp((s2-sdf)*26.,-.22,.22)*lp2; }      // the far lip of a crack catches the sun
         #endif
         c=mix(c,vec3(.026,.023,.019),crk*.88); h-=crk*11.+lip*1.5; c*=1.-.50*keep*smoothstep(.016+aa,.004,abs(pd))*nearK;
       }`)
@@ -74,10 +76,12 @@ export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot, road) {
       kR=1.; kS=0.; kG=0.; kC=0.; road=max(road,.05); float lot=smoothstep(.10,.16,vD+(nD.r-.5)*.34+(nC.g-.5)*.30);
       #endif
       // -- lawn: scanned leaf litter thinning into grass, mud where people cut corners
-      lay(2.,e*.333,c,nn); lay(2.,R2*e*.21+.3,c2,n2); float tb=smoothstep(.35,.65,nC.b); c=mix(c,c2,tb*.6); nn=mix(nn,n2,tb*.6);
-      float lum=dot(c,vec3(.4,.5,.1)); vec3 grass=mix(vec3(.074,.116,.021),vec3(.156,.186,.036),nC.r*.6+nB.r*.4)*(.42+lum*3.6); float litter=smoothstep(.34,.92,m2.b+(nC.g-.5)*.55+(nB.g-.5)*.5);
-      vec3 lc,ln; lay(5.,e*.62,lc,ln); lc=nrmc(5.,lc)*mix(vec3(.105,.066,.022),vec3(.235,.150,.030),smoothstep(.35,.7,nB.r+(nD.g-.5)*.5)); c=mix(grass,lc,litter*.88); nn=mix(nn,ln,litter*.8);
-      lay(3.,e*.62,c2,n2); float mud=clamp(smoothstep(.55,.75,nB.b+(nC.g-.5)*.5+m2.b*.12)*(.35+.65*m2.b)+smoothstep(-1.3,-.1,max(road,side))*.65,0.,1.); c=mix(c,c2*vec3(.70,.60,.50),mud*.82*(1.-litter*.55)); nn=mix(nn,n2,mud*.85);
+      // (nothing of this under a road or a pavement: what cannot be seen is not worked out)
+      float lum=0.,litter=0.,mud=0.; c=vec3(0.); nn=vec3(.5,.5,1.);
+      if(max(kR,kS)<1.){ float tb=smoothstep(.35,.65,nC.b); lay(2.,e*.333,c,nn); if(tb>0.){ lay(2.,R2*e*.21+.3,c2,n2); c=mix(c,c2,tb*.6); nn=mix(nn,n2,tb*.6); }
+      lum=dot(c,vec3(.4,.5,.1)); vec3 grass=mix(vec3(.074,.116,.021),vec3(.156,.186,.036),nC.r*.6+nB.r*.4)*(.42+lum*3.6); litter=smoothstep(.34,.92,m2.b+(nC.g-.5)*.55+(nB.g-.5)*.5); c=grass;
+      if(litter>.003){ vec3 lc,ln; lay(5.,e*.62,lc,ln); lc=nrmc(5.,lc)*mix(vec3(.105,.066,.022),vec3(.235,.150,.030),smoothstep(.35,.7,nB.r+(nD.g-.5)*.5)); c=mix(grass,lc,litter*.88); nn=mix(nn,ln,litter*.8); }
+      mud=clamp(smoothstep(.55,.75,nB.b+(nC.g-.5)*.5+m2.b*.12)*(.35+.65*m2.b)+smoothstep(-1.3,-.1,max(road,side))*.65,0.,1.); if(mud>.003){ lay(3.,e*.62,c2,n2); c=mix(c,c2*vec3(.70,.60,.50),mud*.82*(1.-litter*.55)); nn=mix(nn,n2,mud*.85); } }
       // -- pitch, courts
       if(kG>0.){ lay(4.,e*.42,c2,n2); c=mix(c,c2*vec3(1.02,.98,.92),kG); nn=mix(nn,n2,kG); }
       if(kC>0.){ lay(1.,e*.5,c2,n2); c=mix(c,c2*vec3(.66,.16,.12)*1.5,kC); nn=mix(nn,mix(n2,vec3(.5,.5,n2.b),.4),kC); }
@@ -117,8 +121,8 @@ export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot, road) {
           float seam=smoothstep(.055,.012,abs(lot-.5)*.5)*step(.02,lot)*step(lot,.98); c2=mix(c2,old,lot); c2*=1.-.55*seam; n2=mix(n2,vec3(mix(n3.rg,n5.rg,.4),min(1.,n3.b+.08)),lot); hR=mix(hR,(c3.g-.5)*10.+(nB.g-.5)*30.+12.,lot); crk*=1.-lot; }
         #endif
         // sand washed to the kerb and left between the wheels, crumbs of soil and leaf at the very edge
-        float dust=clamp(smoothstep(1.7,.15,rr)*(.30+.9*nC.g)+(1.-min(track*1.6,1.))*.16*nB.b,0.,1.); c2=mix(c2,vec3(.182,.158,.120)*(.72+.56*N3(e*1.7).r),dust*.62);
-        float dirt=smoothstep(.75,.0,road)*(.25+.75*nC.g); lay(3.,e*.5,c3,n3); c2=mix(c2,nrmc(3.,c3)*vec3(.080,.058,.038),dirt*.70); c2=mix(c2,vec3(.045,.066,.016),crk*smoothstep(.60,.72,nB.r+smoothstep(2.,.2,rr)*.16)*(1.-relaid)*.8);
+        float dust=clamp(smoothstep(1.7,.15,rr)*(.30+.9*nC.g)+(1.-min(track*1.6,1.))*.16*nB.b,0.,1.); if(dust>0.)c2=mix(c2,vec3(.182,.158,.120)*(.72+.56*N3(e*1.7).r),dust*.62);
+        float dirt=smoothstep(.75,.0,road)*(.25+.75*nC.g); if(dirt>0.){ lay(3.,e*.5,c3,n3); c2=mix(c2,nrmc(3.,c3)*vec3(.080,.058,.038),dirt*.70); } c2=mix(c2,vec3(.045,.066,.016),crk*smoothstep(.60,.72,nB.r+smoothstep(2.,.2,rr)*.16)*(1.-relaid)*.8);
         c=mix(c,c2,kR); nn=mix(nn,n2,kR); }
       // -- water
       // The rain has stopped an hour ago: crowns and wheel tracks are dry, water stands where the surface really dips, along the kerb and in the cracks.
