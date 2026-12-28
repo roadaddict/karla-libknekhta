@@ -1,6 +1,6 @@
 // Winter evening, 27 December, five past six: deep snow, sodium lamps, tracks that stay where you made them.
 import * as T from 'three';
-import { U, LP, TERR, NOISE, BK, textureArrays } from './core.js';
+import { U, LP, TERR, NOISE, BK, textureArrays, SKYLINE } from './core.js';
 
 const PER = 204.8, TS = 25.6, TN = 8, TRES = 2048;                       // the track map: ten centimetres a texel, wrapped, filled tile by tile
 export const WU = { uFall: { value: 0 }, uSW: { value: null }, uGA: { value: null }, uGN: { value: null }, uTK: { value: null }, uTW: { value: new T.Vector3(0, 0, 90) }, uLN: { value: null }, uRA: { value: null }, uRL: { value: Array.from({ length: 14 }, () => new T.Vector4()) }, uRC: { value: Array.from({ length: 14 }, () => new T.Vector3()) } };
@@ -41,7 +41,7 @@ const LOOK = /* glsl */`
   if((tr>.12&&mn<.99)||tk.r>.02) SC(e,.47,3.,tc,tn);
   if(tr<.88) SC(e,.41,4.,fc,fn);
   if(sl>.01||(mn>.01&&LM.b*10.2<2.2)||(wo>.05&&mn<.99)) SC(e+7.3,.44,2.,cc,cn);
-  vec3 cs=mix(vec3(.42,.405,.385),cc,.55);
+  vec3 cs=mix(vec3(.42,.408,.392),cc,.42);
   float ice=smoothstep(.75,.95,wo)*(1.-smoothstep(.05,.3,tr)); wo*=1.-ice; float tv=clamp(tc.g*.8,0.,1.);
   float jag=(nD.r-.5)*.16+(tn.z-.5)*.22*nk; tr=smoothstep(.25,.75,tr+jag);
   vec3 fresh=fc*(.95+.12*(nB.r-.5)), pack=tc*mix(vec3(1.12,1.14,1.17),vec3(.90,.88,.86),smoothstep(.35,.7,nB.g));
@@ -59,7 +59,7 @@ const LOOK = /* glsl */`
     vec3 tar=ac*1.12*pow(R.r*2.,1.2)*mix(1.,mix(.7,1.2,smoothstep(.3,.6,K.b)),smoothstep(.49,.51,K.g)); tar=mix(tar,hc*vec3(.95,.97,1.),(1.-wet)*smoothstep(.40,.66,nC.g*.6+hn.z*.4)*.60); tar*=mix(1.,.46,wet);
     float dash=hw>6.4?max(step(abs(abs(la)-.18),.06),step(abs(abs(la)-3.5),.06)*step(fract(al/9.),.34)):step(abs(la),.06)*step(fract(al/9.),.34); tar=mix(tar,vec3(.52,.52,.50)*(1.-.45*wet)*(.55+4.5*ac.g),dash*(1.-jn)*nk*smoothstep(.42,.62,nE.b*.7+at.z*.3+.06)*.8);
     vec3 sls=hc*mix(vec3(.92,.89,.85),vec3(1.30,1.26,1.20),smoothstep(.35,.75,nC.r)); float kr=smoothstep(1.7,.5,kb+(nC.g-.5)*1.1)*(1.-bare); vec3 crust=mix(cs*vec3(.78,.73,.66),sls,film);
-    crust=mix(crust,cs*(.8+.4*nE.g)*vec3(.62,.565,.49),kr); crust*=mix(1.,.72,smoothstep(.24,.50,b)*(1.-bare)); vec3 mr=mix(crust,tar,bare); road=mix(road,mr,mn); rough0=mix(rough0,mix(.58-.12*film,mix(.70,.24+.26*at.z,wet),bare),mn); an=mix(mix(hn.xy*1.2,cn.xy*.7,kr),at.xy*(1.-.6*wet),bare);
+    crust=mix(crust,cs*(.8+.4*nE.g)*vec3(.63,.59,.53),kr); crust*=mix(1.,.72,smoothstep(.24,.50,b)*(1.-bare)); vec3 mr=mix(crust,tar,bare); road=mix(road,mr,mn); rough0=mix(rough0,mix(.58-.12*film,mix(.70,.24+.26*at.z,wet),bare),mn); an=mix(mix(hn.xy*1.2,cn.xy*.6,kr),at.xy*(1.-.6*wet),bare);
   }
   vec3 c=mix(fresh,road,tr); float edge=smoothstep(.12,.45,tr)*smoothstep(.95,.6,tr); c=mix(c,c*vec3(.90,.885,.865),edge*.4*smoothstep(.45,.6,nB.b));
   // soot settles on the banks beside the road, the lumps in them keep their clean broken faces
@@ -134,11 +134,13 @@ export function buildTracks(renderer, H) {
 // ---- sky: the last blue of the day over the river, orange murk of the city, first stars
 export const SKY = /* glsl */`varying vec3 d;uniform float t,uFall;uniform sampler2D n;
 float h1(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+${SKYLINE}
 void main(){ vec3 v=normalize(d); float y=max(v.y,0.),az=dot(normalize(v.xz+1e-5),normalize(vec2(-.72,.69)));
   vec3 c=mix(vec3(.036,.066,.150),vec3(.0045,.0095,.032),pow(y,.45)); c+=vec3(.16,.070,.045)*exp(-y*9.)*smoothstep(-.3,1.,az)*.55; c+=vec3(.060,.034,.018)*exp(-y*6.5);
   vec2 q=v.xz/(y+.16); float cl=texture2D(n,q*.045+t*.0004).r*.6+texture2D(n,q*.11-t*.0006).g*.4; c=mix(c,vec3(.034,.034,.045)+vec3(.05,.030,.018)*exp(-y*4.),smoothstep(.50-.30*uFall,.72-.22*uFall,cl)*(.75+.2*min(uFall,1.))*smoothstep(.02,.2,y));
   vec3 g=floor(v*260.); float s=h1(g),f=length(fract(v*260.)-.5); c+=vec3(.75,.85,1.)*step(.9968,s)*smoothstep(.40,.05,f)*(.25+.75*fract(s*917.))*(.7+.3*sin(t*3.+s*900.))*smoothstep(.12,.45,y)*(1.-smoothstep(.45-.35*uFall,.62-.30*uFall,cl))*.55;
   vec3 m=normalize(vec3(.42,.52,-.74)); float mu=dot(v,m); c+=vec3(.95,.93,.85)*smoothstep(.99990,.99994,mu)*1.6*smoothstep(-.2,.6,dot(normalize(v-m*mu),normalize(vec3(-.8,.1,.3)))*.8+.35)+vec3(.05,.055,.07)*pow(max(mu,0.),260.);
+  { vec3 k=skyline(v); if(k.x>0.){ vec3 far=vec3(.060,.056,.074)+vec3(.055,.030,.020)*smoothstep(-.3,1.,az),w=slh(floor(v.y*900.))>.35?vec3(1.,.62,.26):vec3(.72,.82,1.); vec3 s=mix(far,vec3(.013,.015,.024),.30+.24*k.z); s=mix(s,vec3(.075,.082,.115)*.8,smoothstep(.006,-.004,v.y)); c=mix(c,s+w*k.y*(.20+.16*k.z),k.x); } }
   gl_FragColor=vec4(c,1.); }`;
 export function nightEnv() {                              // for paint, chrome and window panes
   const w = 128, h = 64, d = new Float32Array(w * h * 4); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const y = Math.sin((.5 - (j + .5) / h) * Math.PI) * -1, a = (i + .5) / w * 6.283, k = (j * w + i) * 4, u = Math.max(0, y), low = Math.exp(-Math.abs(y) * 7); let r = .03 * (1 - u) + .005, g = .05 * (1 - u) + .010, b = .11 * (1 - u) + .034; r += .10 * low; g += .058 * low; b += .030 * low; if (y < 0) { r = .040; g = .044; b = .060; } const l = Math.max(0, Math.cos(a * 7)) ** 24 * Math.exp(-(((y - .16) / .05) ** 2)); r += l * 3.4; g += l * 1.9; b += l * .7; d.set([r, g, b, 1], k); }

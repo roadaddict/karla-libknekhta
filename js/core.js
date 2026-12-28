@@ -182,3 +182,14 @@ export class Terrain {
 }
 // vertex-shader twin of Terrain.at, for grass, leaves and markings
 export const TERR = /* glsl */`uniform highp sampler2D uTerr; float terr(vec2 e){ vec2 p=clamp((e+340.)/2.5,vec2(0.),vec2(463.99)); ivec2 i=ivec2(p); vec2 f=p-vec2(i); float a=texelFetch(uTerr,i,0).r,b=texelFetch(uTerr,i+ivec2(1,0),0).r,c=texelFetch(uTerr,i+ivec2(0,1),0).r,d=texelFetch(uTerr,i+ivec2(1,1),0).r; return f.x+f.y<1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y); }`;
+
+// The town goes on past the edge of the map: three ranks of far blocks and tree tops along the horizon, drawn in the sky. x = how much of it covers the sky here, y = a lit window, z = rank
+export const SKYLINE = /* glsl */`
+float slh(float n){return fract(sin(n*127.1+3.7)*43758.5453);}
+vec3 skyline(vec3 v){ if(v.y>.10||v.y<-.12)return vec3(0.); float az=atan(v.z,v.x),fy=max(fwidth(v.y),2e-4); vec3 o=vec3(0.);
+  for(int k=0;k<3;k++){ float K=float(k),n=mix(150.,64.,K*.5),u=(az+3.14159)/6.28318*n+K*.37,i=floor(u),f=u-i,a=slh(i+K*71.),b=slh(i*1.7+K*13.+9.);
+    float sz=.55+.35*K, h=(a>.80?.050:a>.34?.027:.012)*sz*(.85+.3*b), x0=.04+.22*b,x1=1.-.20*slh(i+5.),fx=fwidth(az)*n/6.28318+1e-4; float in1=smoothstep(x0-fx,x0+fx,f)*smoothstep(x1+fx,x1-fx,f);
+    float q=u*9.,tr=(.0075+.0065*slh(floor(q)+K)*(1.-SK2(fract(q)*2.-1.)*.7)+.004*slh(floor(q*2.7)))*sz; float m=max(smoothstep(h+fy,h-fy,v.y)*in1,smoothstep(tr+fy,tr-fy,v.y));
+    vec2 g=vec2(f*26.,v.y/(.0042*sz)),c=floor(g),w=fract(g); float lit=in1*step(tr+.002,v.y)*step(v.y,h-.0022*sz)*step(.62,slh(c.x+c.y*57.+i*131.+K*7.))*step(abs(w.x-.5),.27)*step(abs(w.y-.5),.24)*smoothstep(.0030*sz,.0012*sz,fy);
+    if(m>.001)o=mix(o,vec3(1.,lit,K),m); }
+  return o; }`.replace('SK2(fract(q)*2.-1.)', '(fract(q)*2.-1.)*(fract(q)*2.-1.)');
