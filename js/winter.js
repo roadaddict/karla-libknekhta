@@ -1,6 +1,6 @@
 // Winter evening, 27 December, five past six: deep snow, sodium lamps, tracks that stay where you made them.
 import * as T from 'three';
-import { U, LP, TERR, NOISE, BK, textureArrays, SKYLINE } from './core.js';
+import { LITE, U, LP, TERR, NOISE, BK, textureArrays, SKYLINE } from './core.js';
 
 const PER = 204.8, TS = 25.6, TN = 8, TRES = 2048;                       // the track map: ten centimetres a texel, wrapped, filled tile by tile
 export const WU = { uFall: { value: 0 }, uSW: { value: null }, uGA: { value: null }, uGN: { value: null }, uTK: { value: null }, uTW: { value: new T.Vector3(0, 0, 90) }, uLN: { value: null }, uRA: { value: null }, uRL: { value: Array.from({ length: 14 }, () => new T.Vector4()) }, uRC: { value: Array.from({ length: 14 }, () => new T.Vector3()) } };
@@ -33,7 +33,12 @@ export async function loadWinter(terr, tx, gl, renderer, base, size) {
 // ---- what snow looks like, for the blanket near the rider and for the bare terrain far away.
 // Main streets are what the photographs show: wet dark asphalt worn free in wheel tracks, brown slush between them, packed snow only along the kerb.
 const LOOK = /* glsl */`
-  gX=dFdx(e); gY=dFdy(e); far=length(vW-cameraPosition); float nk=1.-smoothstep(18.,60.,far); vec3 nB=N3(e*.027+.3), nC=N3(e*.11+.7), nD=N3(e*.43), nE=N3(e*1.9+.2); gK=N3(e*.13+.15).b*9.;
+  gX=dFdx(e); gY=dFdy(e); far=length(vW-cameraPosition); float nk=1.-smoothstep(18.,60.,far); vec3 nB=N3(e*.027+.3), nC=N3(e*.11+.7), nD=N3(e*.43);
+  #ifdef LITE
+  vec3 nE=nD.brg; gK=nB.b*9.;
+  #else
+  vec3 nE=N3(e*1.9+.2); gK=N3(e*.13+.15).b*9.;
+  #endif
   vec3 S=texture(uSW,suv(e)).rgb; float dep=S.r*S.r*2.2, tr=S.g, wo=S.b; vec3 tk=trk(e);
   float sl=smoothstep(.34,.62,dep);
   vec3 tc=vec3(.6),tn=vec3(0.,0.,.5), fc=vec3(.84,.86,.89),fn=vec3(0.,0.,.5), cc=vec3(.42),cn=vec3(0.,0.,.5), hc=vec3(.2),hn=vec3(0.,0.,.5);
@@ -49,7 +54,7 @@ const LOOK = /* glsl */`
   vec3 road=mix(pack,dirt,smoothstep(.10,.34,w)*.85); float wet=0., bare=0., rough0=mix(.66,.50,smoothstep(.2,.5,w)); vec2 an=vec2(0.);
   if(mn>.01){
     float la=(LM.r*255.-128.)/10., la1=(texture(uLN,suv(e+vec2(1.4,0.))).r*255.-128.)/10., la2=(texture(uLN,suv(e+vec2(0.,1.4))).r*255.-128.)/10.; vec2 gd=vec2(la1-la,la2-la); gd=abs(gd.x)+abs(gd.y)>4.?vec2(0.,1.):normalize(gd+1e-4);
-    gd=normalize(mix(gd,vec2(.29,-.957)*sign(dot(gd,vec2(.29,-.957))+1e-4),step(.5,jn))); float al=dot(e,vec2(-gd.y,gd.x)), kb=LM.b*10.2, hw=abs(la)+kb; vec3 nA2=N3(vec2(al*.031,la*.09)); vec3 s1=N3(vec2(la*.62,al*mix(.022,.08,step(.5,jn)))), s2=N3(vec2(la*1.6+.4,al*mix(.20,.6,step(.5,jn)))); float a=abs(la+(s1.b-.5)*.9);
+    gd=normalize(mix(gd,vec2(.29,-.957)*sign(dot(gd,vec2(.29,-.957))+1e-4),step(.5,jn))); float al=dot(e,vec2(-gd.y,gd.x)), kb=LM.b*10.2, hw=abs(la)+kb; vec3 nA2=N3(vec2(al*.031,la*.09)); vec3 s1=N3(vec2(la*.62,al*mix(.022,.08,step(.5,jn)))), s2=${LITE ? 's1.gbr' : 'N3(vec2(la*1.6+.4,al*mix(.20,.6,step(.5,jn))))'}; float a=abs(la+(s1.b-.5)*.9);
     SC(e,.5,1.,hc,hn);
     float lc=hw>6.4?(a<3.5?1.75:5.15):2.5, x=abs(a-lc), rt=exp(-SQ((x-.80)/.42)), mid=smoothstep(1.15,1.75,x), cen=smoothstep(.45,.10,x);
     // tyres wear the ice off in the tracks; the crust gives way first where it is thin, so its own relief draws the ragged edge
@@ -63,33 +68,39 @@ const LOOK = /* glsl */`
   }
   vec3 c=mix(fresh,road,tr); float edge=smoothstep(.12,.45,tr)*smoothstep(.95,.6,tr); c=mix(c,c*vec3(.90,.885,.865),edge*.4*smoothstep(.45,.6,nB.b));
   // soot settles on the banks beside the road, the lumps in them keep their clean broken faces
-  float hot=0.; if(sl>0.)hot=smoothstep(.02,.30,texture(uLN,suv(e+(nC.rg-.5)*3.)).g+LM.g); if(sl>0.)c=mix(c,mix(cs*vec3(1.55,1.58,1.62),cs*vec3(1.02,.97,.90),hot),sl*mix(.45,.90,hot)*smoothstep(.30,.56,nC.g*.55+nD.b*.25+cn.z*.2));
+  float hot=0.; if(sl>0.)hot=smoothstep(.02,.30,LM.g*2.+(nC.r-.5)*.1${LITE ? '' : '*0.+texture(uLN,suv(e+(nC.rg-.5)*3.)).g-LM.g'}); if(sl>0.)c=mix(c,mix(cs*vec3(1.55,1.58,1.62),cs*vec3(1.02,.97,.90),hot),sl*mix(.45,.90,hot)*smoothstep(.30,.56,nC.g*.55+nD.b*.25+cn.z*.2));
   c=mix(c,c*vec3(.76,.79,.84)*(.72+.45*tv),tk.r*(1.-tr*.55)*.85); c*=1.+.07*tk.g; c=mix(c,c*vec3(.72,.71,.70),tk.b*tr*(1.-bare)*.75);
   float rough=mix(.88,rough0,tr); rough=mix(rough,.52,tk.r*.7*(1.-bare)); rough=mix(rough,.36,tk.b*tr*(1.-bare)*.6);
   if(ice>0.){ float sc=smoothstep(.60,.64,N3(e*vec2(.9,.13)).r)*.5+smoothstep(.62,.66,N3(e.yx*vec2(.8,.11)+.4).g)*.5; vec3 icec=mix(vec3(.30,.36,.40),vec3(.52,.57,.61),clamp(sc*.8+smoothstep(.5,.8,nC.r)*.6,0.,1.)); c=mix(c,icec,ice); rough=mix(rough,.13+.25*sc,ice); }
   float slick=tr*(1.-mn)*smoothstep(.56,.70,nC.g+(nD.g-.5)*.3+(wo>.12?.07:0.))*step(.02,wo+.03); rough=mix(rough,.24,slick*.8); c=mix(c,c*vec3(.72,.75,.79),slick*.65);
   // relief: drifts from the map, crust and trampling from scans, prints from the track map
-  float q=.62; vec2 g=vec2(sdl(e+vec2(q,0.))-sdl(e-vec2(q,0.)),sdl(e+vec2(0.,q))-sdl(e-vec2(0.,q)))/(2.*q); g*=.9;
+  ${LITE ? 'float q=.8,sd0=dep; vec2 g=vec2(sdl(e+vec2(q,0.))-sd0,sdl(e+vec2(0.,q))-sd0)/q; g*=.9;' : 'float q=.62; vec2 g=vec2(sdl(e+vec2(q,0.))-sdl(e-vec2(q,0.)),sdl(e+vec2(0.,q))-sdl(e-vec2(0.,q)))/(2.*q); g*=.9;'}
+  #ifndef LITE
   if(sl>.01){ float t=.16; g+=vec2(clod(e+vec2(t,0.),dep)-clod(e-vec2(t,0.),dep),clod(e+vec2(0.,t),dep)-clod(e-vec2(0.,t),dep))/(2.*t)*mix(.5,1.,nk); }
+  #endif
+  #ifdef LITE
+  if(nk>.35&&max(tk.r,max(tk.g,tk.b))+trk(e+.09).r>.004){ float t=.08; vec3 a=trk(e+vec2(t,0.)),u=trk(e+vec2(0.,t)); float p0=press(dep,tk)-.016*tk.b*(1.-bare); g+=smoothstep(.35,.7,nk)*vec2(press(dep,a)-.016*a.b*(1.-bare)-p0,press(dep,u)-.016*u.b*(1.-bare)-p0)/t; }
+  #else
   if(nk>.35){ float t=.055; vec3 a=trk(e+vec2(t,0.)),b=trk(e-vec2(t,0.)),u=trk(e+vec2(0.,t)),v=trk(e-vec2(0.,t)); g+=smoothstep(.35,.7,nk)*vec2(press(dep,a)-press(dep,b)-.016*(a.b-b.b)*(1.-bare),press(dep,u)-press(dep,v)-.016*(u.b-v.b)*(1.-bare))/(2.*t)*1.0; }
+  #endif
   vec2 rn=mix(mix(tn.xy,cn.xy,smoothstep(.35,.75,w)),an,mn), mn2=mix(fn.xy,rn,tr); mn2=mix(mn2,tn.xy*.9,tk.r*.7)*(1.-.92*ice)*(1.-.7*slick); mn2=mix(mn2,cn.xy*.95,sl*(.45+.55*hot));
   // what the mip levels average away comes back as roughness, so nothing far off glints like plastic
   rough=clamp(rough+(1.-nk)*.10*(1.-wet),0.,1.); wGv=mix(.5,hn.z,mn);
   vec3 wn=normalize(vec3(-g.x-uSlope.x+mn2.x*1.05,1.,g.y+uSlope.y-mn2.y*1.05));`;
 const PARS = `${NOISE} ${DEPTH} uniform vec4 uOA[12],uOB[12]; float under(vec3 p){ float s=1.; for(int i=0;i<OCN;i++){ vec3 c=p-uOA[i].xyz; if(dot(c,c)>12.)continue; float k=uOB[i].w,q=uOA[i].w; vec2 o=vec2(k*c.x-q*c.z,q*c.x+k*c.z)/(uOB[i].xz+vec2(.16)); float h=max(uOA[i].y-uOB[i].y-p.y,0.); s*=mix(1.,smoothstep(.35,1.18,length(o)),.78*exp(-h*2.2)); } return s; } uniform sampler2D uLN,uRA; uniform highp sampler2DArray uGA,uGN; vec2 gX,gY; float gK,far,wGv;
 // a scan laid twice, shifted and mirrored, swapped where a slow noise says so and along the scan's own relief: no square repeats
-void SC(vec2 p,float s,float l,out vec3 c,out vec3 n){ vec2 u=p*s,dx=gX*s,dy=gY*s; float i=floor(gK),f=gK-i; vec2 oa=sin(vec2(3.1,7.3)*i),ob=sin(vec2(3.1,7.3)*(i+1.)); c=vec3(0.); n=vec3(0.); vec3 c2=c,n2=n; bool A=f<.72,B=f>.28;
+${LITE ? 'void SC(vec2 p,float s,float l,out vec3 c,out vec3 n){ c=texture(uGA,vec3(p*s,l)).rgb; n=texture(uGN,vec3(p*s,l)).rgb; n.xy=n.xy*2.-1.; }\nvoid SC0' : 'void SC'}(vec2 p,float s,float l,out vec3 c,out vec3 n){ vec2 u=p*s,dx=gX*s,dy=gY*s; float i=floor(gK),f=gK-i; vec2 oa=sin(vec2(3.1,7.3)*i),ob=sin(vec2(3.1,7.3)*(i+1.)); c=vec3(0.); n=vec3(0.); vec3 c2=c,n2=n; bool A=f<.72,B=f>.28;
   if(A){ c=textureGrad(uGA,vec3(u+oa,l),dx,dy).rgb; n=textureGrad(uGN,vec3(u+oa,l),dx,dy).rgb; } if(B){ c2=textureGrad(uGA,vec3(u+ob,l),dx,dy).rgb; n2=textureGrad(uGN,vec3(u+ob,l),dx,dy).rgb; }
   float w=A&&B?smoothstep(.36,.64,f+(n2.z-n.z)*.16*(1.-abs(f*2.-1.))):B?1.:0.; c=mix(c,c2,w); n=mix(n,n2,w); n.xy=n.xy*2.-1.; }
  uniform vec4 uRL[14]; uniform vec3 uRC[14]; varying vec3 vW; vec2 uSlope; float wWet; float wGr=1.; float wRough; vec3 wN; float wSpk,wRk=0.; uniform sampler2D uRefl; uniform mat4 uRVP; uniform float uROn;\n`;
 const SPARK = /* glsl */`
   // frost glitter: a few grains in a thousand happen to face you
-  float wS=wSpk; if(wS>0.){ vec3 V=normalize(cameraPosition-vW); vec2 cq=vec2(vW.x,-vW.z)*150.; vec2 id=floor(cq); vec3 h=fract(sin(vec3(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3)),dot(id,vec2(419.2,371.9))))*43758.5453); vec3 gN=normalize(vec3(h.x-.5,.75,h.y-.5)); vec3 Hh=normalize((vec4(directLight.direction,0.)*viewMatrix).xyz+V); float s=smoothstep(.9965,.9995,dot(gN,Hh))*step(.55,h.z)*smoothstep(.5,.2,length(fract(cq)-.5)); reflectedLight.directSpecular+=directLight.color*s*wS*1.7; }
+  float wS=${LITE ? '0.' : 'wSpk'}; if(wS>0.){ vec3 V=normalize(cameraPosition-vW); vec2 cq=vec2(vW.x,-vW.z)*150.; vec2 id=floor(cq); vec3 h=fract(sin(vec3(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3)),dot(id,vec2(419.2,371.9))))*43758.5453); vec3 gN=normalize(vec3(h.x-.5,.75,h.y-.5)); vec3 Hh=normalize((vec4(directLight.direction,0.)*viewMatrix).xyz+V); float s=smoothstep(.9965,.9995,dot(gN,Hh))*step(.55,h.z)*smoothstep(.5,.2,length(fract(cq)-.5)); reflectedLight.directSpecular+=directLight.color*s*wS*1.7; }
   // wet asphalt mirrors every lamp and tail light down the street as a long streak
   if(wWet>.10){ vec3 V=normalize(cameraPosition-vW),nW=normalize(mix(vec3(0.,1.,0.),wN,mix(.75,.35,wWet))); float a=wRough*wRough,a2=max(a*a,.0016),D=0.; vec3 R=vec3(0.); for(int i=0;i<RLN;i++){ if(uRL[i].w<=0.)continue; vec3 l=uRL[i].xyz-vW; float d2=dot(l,l); vec3 Lq=l/sqrt(d2),Hq=normalize(Lq+V); float nh=max(dot(nW,Hq),0.),k=nh*nh*(a2-1.)+1.,lh=max(dot(Lq,Hq),.04); D=a2/(3.1416*k*k)/(4.*lh*lh*(a+.5)); R+=uRC[i]*(uRL[i].w*max(dot(nW,Lq),0.)*D*(.03+.97*pow(1.-lh,5.))/(d2+2.)); } reflectedLight.directSpecular=reflectedLight.directSpecular*(1.-.8*wWet)+min(mix(vec3(dot(R,vec3(.33))),R,.82)*.42,vec3(4.))*smoothstep(.10,.30,wWet)*wWet*(.55+.45*wGr); }
   // and the street itself: lit windows, signs, cars and house fronts, drawn once more from below the road and smeared by its roughness
   if(uROn>0.&&wWet>.12&&far<95.){ vec3 V=(vW-cameraPosition)/far,R=reflect(V,normalize(mix(vec3(0.,1.,0.),wN,.20))); R.y=max(R.y,.02); vec4 pr=uRVP*vec4(vW+R*(9.+far*.8),1.); vec2 ru=pr.xy/pr.w*.5+.5,ed=smoothstep(vec2(0.),vec2(.06),ru)*smoothstep(vec2(1.),vec2(.94),ru);
-    float jn1=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),sp=(.010+.11*wRough*wRough)*(.75+.5*jn1); vec3 rc=vec3(0.); for(int i=0;i<5;i++){ float q=float(i)-1.6; rc+=min(textureLod(uRefl,clamp(ru+vec2(0.,q*sp),.003,.997),1.2+3.2*wRough).rgb,vec3(2.2))*(i==1||i==2?.27:.153); } if(!(dot(rc,vec3(1.))<1e3))rc=vec3(0.);
+    float jn1=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),sp=(.010+.11*wRough*wRough)*(.75+.5*jn1); vec3 rc=vec3(0.); ${LITE ? 'for(int i=0;i<2;i++){ float q=float(i)*2.4-1.2; rc+=min(textureLod(uRefl,clamp(ru+vec2(0.,q*sp),.003,.997),1.8+3.2*wRough).rgb,vec3(2.2))*.5; }' : 'for(int i=0;i<5;i++){ float q=float(i)-1.6; rc+=min(textureLod(uRefl,clamp(ru+vec2(0.,q*sp),.003,.997),1.2+3.2*wRough).rgb,vec3(2.2))*(i==1||i==2?.27:.153); }'} if(!(dot(rc,vec3(1.))<1e3))rc=vec3(0.);
     float k=uROn*ed.x*ed.y*step(0.,pr.w)*smoothstep(95.,60.,far)*smoothstep(.12,.42,wWet)*(.45+.55*wWet)*(.5+.5*wGr); reflectedLight.directSpecular+=rc*(.035+.965*pow(1.-max(-V.y,0.),5.))*k*2.1; wRk=k; }`;
 let q_rl = 9, q_oc = 12; export const setStreaks = (n, m) => { q_rl = n; q_oc = m; };
 function snowMat(name, extra) {

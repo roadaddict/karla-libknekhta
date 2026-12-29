@@ -3,7 +3,7 @@ import * as T from 'three';
 import { buildCorner } from './corner.js';
 import { southMap } from './south.js';
 import { buildYards } from './yards.js';
-import { U, NOISE, SUN, WINTER } from './core.js';
+import { LITE, U, NOISE, SUN, WINTER } from './core.js';
 
 export const CITY_TEX = ['concrete_wall_006', 'concrete_wall_008', 'red_brick', 'brown_planks_05', 'weathered_plank_siding', 'corrugated_iron', 'rectangular_facade_tiles', 'concrete_tile_facade', 'brown_planks_03', 'plastered_wall_04', 'grey_plaster_02', 'worn_corrugated_iron', 'gravel_embedded_concrete', 'concrete_wall_007'];
 const L = { CD: 0, CL: 1, BRICK: 2, CLAP: 3, LOG: 4, CORR: 5, TILE: 6, COMP: 7, PLANK: 8, PLAST: 9, GPL: 10, RUST: 11, PEB: 12, FORM: 13 };
@@ -110,7 +110,7 @@ function cityMaterial(arr) {
       .replace('#include <map_fragment>', /* glsl */`
         float fl=floor(vL.x/32.+.01),ly=vL.x-fl*32.; vec2 su=ly>1.5&&ly<2.5?vS*vec2(.72,.72):vS; vec3 tx=texture(uCD,vec3(su,ly)).rgb,mn=textureLod(uCD,vec3(.5,.5,ly),9.).rgb; vec3 nr=texture(uCN,vec3(su,ly)).rgb; gNt=nr; gGl=0.; gBv=vec2(0.);
         vec3 c=tx/max(mn,vec3(.004))*vT; c=mix(c,vec3(dot(c,vec3(.333))),.0);
-        vec2 wp=vec2(vW.x+vW.z,vW.y); vec3 z1=N3(wp*vec2(.030,.022)+vL.y),z2=N3(wp*vec2(.55,.035)+vL.y*3.),z3=N3(wp*.23);
+        vec2 wp=vec2(vW.x+vW.z,vW.y); vec3 z1=N3(wp*vec2(.030,.022)+vL.y),z2=N3(wp*vec2(.55,.035)+vL.y*3.),z3=${LITE ? 'z1.gbr' : 'N3(wp*.23)'};
         c*=.80+.42*z1.g; c*=mix(1.,fl<.5?.86:.72,smoothstep(.52,.80,z2.g)*step(abs(normalize(cross(dFdx(vW),dFdy(vW))).y),.5));
         if(fl>.5&&fl<1.5){ c*=(.74+.46*fract(vL.y*7.31))*mix(vec3(1.06,1.,.92),vec3(.95,1.,1.05),fract(vL.y*3.77)); vec2 d=vC.zw-abs(vC.xy); float sm=min(d.x,d.y); { float wob=(z3.r-.5)*.03; float seal=step(.55,fract(vL.y*11.3)); c=mix(c,vec3(.23,.225,.21)*(.8+.4*z3.b),seal*smoothstep(.075+wob,.055+wob,sm)*.75); float bv=exp(-SQ((sm-.034)/.020)); gBv=(d.x<d.y?vec2(sign(vC.x),0.):vec2(0.,sign(vC.y)))*bv*.95+(vec2(fract(vL.y*17.3),fract(vL.y*29.1))-.5)*.10; c*=1.-.30*smoothstep(.075,.02,sm); } float aa=fwidth(sm)+.004; float w=.016+.010*z3.r; float j=smoothstep(w+aa,w,sm); float halo=smoothstep(.13,.02,sm)*smoothstep(.35,.7,z3.g); c=mix(c,c*1.22+.012,halo*.55); c=mix(c,vec3(.040,.037,.034),j*.80); float st=smoothstep(.32,.05,abs(abs(vC.x)-.62))*smoothstep(.0,-1.2,vC.y)*smoothstep(.30,.62,z2.r); c*=1.-.33*st; }
         if(fl>4.5){ vec2 g=vec2(vS.x,vS.y*2.),q=abs(fract(g)-.5),wd=fwidth(g); float j=max(smoothstep(.488-wd.x,.494,q.x),smoothstep(.482-wd.y,.488,q.y)); c*=(.93+.12*fract(sin(dot(floor(g),vec2(12.9,78.2)))*437.)); c=mix(c,vec3(.10),j*.6); }
@@ -121,7 +121,7 @@ function cityMaterial(arr) {
           float n0=texture(uWR,vec2(vW.x*.9+vW.z*.7,vW.y*.12)).r; float dr=exp(-SQ((dx+.02)/.055))+.35*exp(-SQ((dx-.16)/.05)); dr*=step(0.,be)*exp(-be/(.35+1.1*n0)); c*=1.-.42*dr*smoothstep(.25,.7,n0+.2); c=mix(c,c*vec3(1.10,1.04,.94),step(0.,be)*step(dx,0.)*exp(-be/.18)*.6); c*=1.-.20*step(0.,be)*step(dx,.05)*exp(-be/.07);
           if(sd>120.&&sd<200.)c*=1.-.50*exp(-max(H2-yb,0.)/.42)*smoothstep(1.75,1.35,abs(vC.x)); else if(sd>200.)c*=.62; else if(sd>60.)c*=1.-.46*exp(-max(H2-yb,0.)/.38); }
         // years of weather: stains, rain runs under every ledge, blooms on brick, splashed earth and damp along the foot
-        { vec3 gn=normalize(cross(dFdx(vW),dFdy(vW))); float up=abs(gn.y),k=(1.-smoothstep(.35,.7,up))*(1.-gGl)*(fl>2.5&&fl<3.5?.45:1.); vec2 h2=normalize(vec2(-gn.z,gn.x)+1e-5); float u=dot(vW.xz,h2); if(k>.003){ vec3 w=texture(uWR,vec2(u,-vW.y)/9.).rgb,w2=texture(uWR,vec2(u,-vW.y)/23.7+.37).rgb; float ln=dot(c,vec3(.3,.6,.1));
+        { vec3 gn=normalize(cross(dFdx(vW),dFdy(vW))); float up=abs(gn.y),k=(1.-smoothstep(.35,.7,up))*(1.-gGl)*(fl>2.5&&fl<3.5?.45:1.); vec2 h2=normalize(vec2(-gn.z,gn.x)+1e-5); float u=dot(vW.xz,h2); if(k>.003){ vec3 w=texture(uWR,vec2(u,-vW.y)/9.).rgb,w2=${LITE ? 'w.gbr' : 'texture(uWR,vec2(u,-vW.y)/23.7+.37).rgb'}; float ln=dot(c,vec3(.3,.6,.1));
           float st=mix(w.r,w2.r,.5); c*=mix(1.,.58+.86*st,k); c=mix(c,vec3(ln)*vec3(1.05,1.,.92),k*smoothstep(.5,.15,st)*.35); c*=1.-k*min(1.,w.g*.62+w2.g*.40)*(.35+.9*z1.b);
           if(ly>1.5&&ly<2.5){ c=mix(c,vec3(.40,.37,.33),k*w.b*.38); c*=mix(1.,.80+.40*fract(sin(dot(floor(vec2(su.x*5.6+.5*mod(floor(su.y*20.),2.),su.y*20.)),vec2(12.99,78.23)))*4375.5),.55*(1.-smoothstep(.02,.12,fwidth(su.y)))); }
           else c=mix(c,c*vec3(.62,.60,.55),k*w.b*.55);

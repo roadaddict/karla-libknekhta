@@ -5,15 +5,21 @@ import { SH } from './shadow.js';
 // The season is chosen before anything loads: ?winter / ?autumn in the address, else what was picked last time.
 export const WINTER = (() => { if (window.__WINTER !== undefined) return !!window.__WINTER; const q = new URLSearchParams(location.search); if (q.has('winter')) return true; if (q.has('autumn')) return false; try { return localStorage.getItem('kl130a-season') === 'winter'; } catch { return false; } })();
 
+// What the graphics chip can do. LITE: a phone with a small one (Mali-G615 and the like). It gets shorter shaders, so that it can afford a sharp picture: the same maps and the same light, fewer looks at each.
+export const GPU = (() => { try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return n; } catch { return ''; } })();
+export const TOUCH = matchMedia('(pointer:coarse)').matches;
+export const STRONG = window.__STRONG ?? (/Adreno[^0-9]*(7[3-9]\d|8\d\d)|Immortalis|Mali-G(7[1-9]\d|[89]\d\d)|Xclipse 9[3-9]\d|Apple (M\d|A1[6-9]|A2\d)/i.test(GPU) || /Apple/i.test(GPU) && (devicePixelRatio || 1) >= 3 && (navigator.hardwareConcurrency || 0) >= 6);
+export const LITE = window.__LITE ?? (new URLSearchParams(location.search).has('lite') || TOUCH && !STRONG);
+
 export const SUN = new T.Vector3(Math.cos(.868), 0, Math.sin(.868)).multiplyScalar(Math.cos(.227)); SUN.y = Math.sin(.227);   // 13 deg up, south-east, matches the sky photo
 export const U = { tb: { value: new T.Vector4(0, -999, 0, 0) }, td: { value: new T.Vector2(1, 0) }, pm: { value: 0 }, time: { value: 0 }, refl: { value: null }, reflVP: { value: new T.Matrix4() }, reflOn: { value: 0 }, wet: { value: 1 }, hero: { value: new T.Vector3() }, noise: { value: null }, wall: { value: null }, cam: { value: new T.Vector3() }, fwd: { value: new T.Vector2(0, 1) }, fr: { value: 0 }, run: { value: new T.Vector4(0, 0, 0, 0) } };
 const f = n => n.toFixed(5), SV = `vec3(${f(SUN.x)},${f(SUN.y)},${f(SUN.z)})`;
 export const HAZE_COOL = 'vec3(.50,.52,.56)', HAZE_WARM = 'vec3(1.95,1.15,.55)';
 
 // ---- Winter evening: 89 street lamps, bulbs over the doors, headlights. Each 8 m square knows its four strongest lamps; each lamp knows how far it sees in 512 directions, so walls and trunks throw shadows without a single shadow map.
-export const LP = { uLG: { value: null }, uLS: { value: null }, uLB: { value: null }, uSN1: { value: null }, uHL: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -99, 0, 0)) }, uHD: { value: Array.from({ length: 4 }, () => new T.Vector4(1, 0, 0, 0)) }, uHC: { value: Array.from({ length: 4 }, () => new T.Vector3(1, .84, .58)) }, uOA: { value: Array.from({ length: 12 }, () => new T.Vector4(0, -999, 0, 0)) }, uOB: { value: Array.from({ length: 12 }, () => new T.Vector4(1, 1, 1, 1)) } };
+export const LP = { uFL: { value: [new T.Vector3(0, -999, 0), new T.Vector3(0, -999, 0)] }, uLG: { value: null }, uLS: { value: null }, uLB: { value: null }, uSN1: { value: null }, uHL: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -99, 0, 0)) }, uHD: { value: Array.from({ length: 4 }, () => new T.Vector4(1, 0, 0, 0)) }, uHC: { value: Array.from({ length: 4 }, () => new T.Vector3(1, .84, .58)) }, uOA: { value: Array.from({ length: 12 }, () => new T.Vector4(0, -999, 0, 0)) }, uOB: { value: Array.from({ length: 12 }, () => new T.Vector4(1, 1, 1, 1)) } };
 const LAMPS = /* glsl */`
-uniform highp sampler2D uLG,uLS; uniform vec4 uHL[4],uHD[4]; uniform vec3 uHC[4];
+uniform highp sampler2D uLG,uLS; uniform vec4 uHL[4],uHD[4]; uniform vec3 uHC[4],uFL[2];
 #ifdef RLN
 // whatever moves throws a shadow away from each lamp and each headlamp: riders, cars and walkers as a dozen soft ellipsoids, worked out per pixel
 bool gMv=false; void nearMove(vec3 p){ gMv=false; for(int i=0;i<OCN;i++){ vec3 c=p-uOA[i].xyz; if(dot(c,c)<64.){ gMv=true; break; } } }
@@ -25,12 +31,13 @@ float moved(vec3 p,vec3 l){ if(!gMv)return 1.; float s=1.; for(int i=0;i<OCN;i++
 vec3 lampSum(vec3 p,vec3 n,out vec3 dM,out vec3 cM){
   float jt=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 E=vec3(0.); dM=vec3(0.,1.,0.); cM=vec3(0.); float best=0.,sec=0.;
   nearMove(p); ivec2 g=clamp(ivec2((vec2(p.x,-p.z)+340.)/8.),ivec2(0),ivec2(144)); vec4 id=texelFetch(uLG,g,0)+.5;
-  for(int i=0;i<4;i++){ int k=int(id[i])-1; if(k<0)break; vec4 a=texelFetch(uLG,ivec2(k,145),0),b=texelFetch(uLG,ivec2(k,146),0); vec3 l=a.xyz-p; float hd=length(l.xz),q=hd/a.w; if(q>=1.)continue;
+  for(int i=0;i<${!LITE ? '4' : 'LAMPN'};i++){ int k=int(id[i])-1; if(k<0)break; vec4 a=texelFetch(uLG,ivec2(k,145),0),b=texelFetch(uLG,ivec2(k,146),0); vec3 l=a.xyz-p; float hd=length(l.xz),q=hd/a.w; if(q>=1.)continue;
     float d2=dot(l,l),d=sqrt(d2),nl=dot(n,l)/d; if(nl<=-.15)continue; nl=max((nl+.15)/1.15,0.);
-    float u=fract(atan(l.z,-l.x)*.1591549)*512.-.5+(jt-.5)*2.6; int i0=int(floor(u)); float f=u-floor(u); vec2 s0=texelFetch(uLS,ivec2(i0&511,k),0).rg*1.004,s1=texelFetch(uLS,ivec2((i0+1)&511,k),0).rg*1.004; float bi=q-.45/a.w,ti=q-.12/a.w;
+    float u=fract(atan(l.z,-l.x)*.1591549)*512.-.5+(jt-.5)*2.6; int i0=int(floor(u)); float f=u-floor(u); ${LITE ? 'if(f>.5)i0++; f=0.; vec2 s0=texelFetch(uLS,ivec2(i0&511,k),0).rg*1.004,s1=s0;' : 'vec2 s0=texelFetch(uLS,ivec2(i0&511,k),0).rg*1.004,s1=texelFetch(uLS,ivec2((i0+1)&511,k),0).rg*1.004;'} float bi=q-.45/a.w,ti=q-.12/a.w;
     float w=mix(step(bi,s0.r),step(bi,s1.r),smoothstep(.2,.8,f)); if(w<=0.)continue; vec2 tk=vec2(step(ti,s0.g),step(ti,s1.g)); tk=max(tk,vec2(1.-smoothstep(.55,.12,ti-s0.g),1.-smoothstep(.55,.12,ti-s1.g))); w*=.22+.78*mix(tk.x,tk.y,f); if(i<2&&w*q<.8)w*=moved(p,l);
     float at=(1.-q*q)*(1.-q*q)*b.a/(d2+.6), lobe=a.w>20.?smoothstep(-.05,.62,l.y/d):1.; vec3 c=b.rgb*(at*lobe*w); E+=c*nl; float m=c.g*nl; if(m>best){sec=best;best=m;dM=l/d;cM=c;}else sec=max(sec,m); }
-  for(int i=0;i<4;i++){ vec4 h=uHL[i]; if(h.w<=0.)continue; vec3 l=h.xyz-p; float d2=dot(l,l); if(d2>1600.)continue; float d=sqrt(d2); vec3 q=-l/d; vec3 hd=normalize(vec3(uHD[i].x,0.,uHD[i].z)),hs=vec3(-hd.z,0.,hd.x); float fw=dot(q,hd); if(fw<=.12)continue; float ax=dot(q,hs)/fw,ay=q.y/fw-uHD[i].y, beam=0.; for(int s=-1;s<=1;s+=2){ float x=ax-float(s)*uHD[i].w*.9/max(d*fw,.4); beam+=.70*exp(-x*x*9.)*exp(-SQ((ay+.035)/.075))+.42*exp(-x*x*2.2)*exp(-SQ((ay+.10)/.17))+.07*exp(-x*x*.9)*smoothstep(-1.1,-.1,ay); } beam*=smoothstep(.035,-.015,ay-max(ax,0.)*.10); if(beam<=.002)continue; float nl=dot(n,l)/d; nl=max((nl+.12)/1.12,0.); vec3 cl=uHC[i]*(moved(p,l)*h.w*beam*1.25/(d2*.095+9.)*(1.-d2/1600.)); E+=cl*nl; float m=cl.g*nl; if(m>best){sec=best;best=m;dM=l/d;cM=cl;}else sec=max(sec,m); }
+  for(int i=0;i<4;i++){ vec4 h=uHL[i]; if(h.w<=0.)continue; vec3 l=h.xyz-p; float d2=dot(l,l); if(d2>${LITE ? '900.' : '1600.'})continue; float d=sqrt(d2); vec3 q=-l/d; vec3 hd=normalize(vec3(uHD[i].x,0.,uHD[i].z)),hs=vec3(-hd.z,0.,hd.x); float fw=dot(q,hd); if(fw<=.12)continue; float ax=dot(q,hs)/fw,ay=q.y/fw-uHD[i].y, beam=0.; for(int s=-1;s<=1;s+=2){ float x=ax-float(s)*uHD[i].w*.9/max(d*fw,.4); ${LITE ? 'float x2=x*x,y1=SQ((ay+.035)/.075),y2=SQ((ay+.10)/.17); beam+=.70/SQ(1.+.5*(x2*9.+y1))+.42/SQ(1.+.5*(x2*2.2+y2))+.05*smoothstep(-1.1,-.1,ay)/(1.+x2); }' : 'beam+=.70*exp(-x*x*9.)*exp(-SQ((ay+.035)/.075))+.42*exp(-x*x*2.2)*exp(-SQ((ay+.10)/.17))+.07*exp(-x*x*.9)*smoothstep(-1.1,-.1,ay); }'} beam*=smoothstep(.035,-.015,ay-max(ax,0.)*.10); if(beam<=.002)continue; float nl=dot(n,l)/d; nl=max((nl+.12)/1.12,0.); vec3 cl=uHC[i]*(moved(p,l)*h.w*beam*1.25/(d2*.095+9.)*(1.-d2/1600.)); E+=cl*nl; float m=cl.g*nl; if(m>best){sec=best;best=m;dM=l/d;cM=cl;}else sec=max(sec,m); }
+  if(abs(p.x-uFL[0].x)+abs(p.z-uFL[0].z)<34.) for(int i=0;i<2;i++){ vec3 l=uFL[i]-p; float d2=dot(l,l); if(d2<400.){ vec3 c=vec3(1.,.86,.62)*(260./(d2+18.))*SQ(1.-d2/400.)*smoothstep(.2,1.6,p.y-uFL[i].y+1.1); float nl=max(dot(n,l)/sqrt(d2)*.85+.15,0.); E+=c*nl; if(c.g*nl>best){sec=best;best=c.g*nl;dM=l/sqrt(d2);cM=c;} } }      // two floodlights at the foot of the tank
   { vec3 l=uHL[0].xyz-p; float d2=dot(l,l); E+=uHC[0]*(uHL[0].w*.018*(.65+.35*dot(n,l)/sqrt(d2+.01))/(d2+1.2)); }      // the beam comes back from the snow on to the rider
   cM*=smoothstep(.0,.55,1.-sec/max(best,1e-5));      // two lights of the same strength share one highlight: it fades where they change places
   return E; }`;
@@ -47,7 +54,7 @@ const C = T.ShaderChunk;
     directLight.direction = normalize( ( viewMatrix * vec4( lD, 0. ) ).xyz ); directLight.color = lC; directLight.visible = true; gSun = lC; gShadow = 1.;
     #if defined( STANDARD ) || defined( PHYSICAL )
       reflectedLight.directDiffuse += lE * BRDF_Lambert( material.diffuseColor );
-      float lH = saturate( dot( geometryNormal, directLight.direction ) ); if ( lH > 0. ) reflectedLight.directSpecular += lC * lH * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );
+      float lH = saturate( dot( geometryNormal, directLight.direction ) ); if ( lH > 0. ${LITE ? '&& material.roughness < .62' : ''} ) reflectedLight.directSpecular += lC * lH * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );
     #else
       reflectedLight.directDiffuse += lE * BRDF_Lambert( material.diffuseColor );
     #endif
@@ -75,7 +82,7 @@ const C = T.ShaderChunk;
 ` + s.slice(b);
 }
 C.shadowmap_pars_fragment = '#ifdef USE_SHADOWMAP\nuniform highp sampler2DShadow uSN,uSF;\n#endif\n' + C.shadowmap_pars_fragment;
-C.common += '\n#define SQ(x) ((x)*(x))\nvec3 gSun=vec3(0.);float gShadow=1.;\n' + (WINTER ? 'uniform sampler2D uLB,uSN1;\n' : '');
+C.common += (LITE ? '\n#define LITE\n#ifdef LEAF\n#define LAMPN 2\n#else\n#define LAMPN 3\n#endif\n' : '') + '\n#define SQ(x) ((x)*(x))\nvec3 gSun=vec3(0.);float gShadow=1.;\n' + (WINTER ? 'uniform sampler2D uLB,uSN1;\n' : '');
 if (WINTER) { C.lights_physical_pars_fragment += LAMPS + '\n#define LAMPS\n'; C.lights_physical_fragment = SNOWTOP() + C.lights_physical_fragment; }
 function SNOWTOP() { return /* glsl */`#if !defined( NOSNOW ) && !defined( BAKEG )
 { vec3 sW = cameraPosition - vViewPosition * mat3( viewMatrix ), sN = inverseTransformDirection( normal, viewMatrix ); vec3 sT = texture2D( uSN1, sW.xz * .31 ).rgb; float sK = smoothstep( .50, .74, sN.y + ( sT.r - .5 ) * .35 ); sK = max( sK, smoothstep( .72, .95, sT.r + .25 * sN.y ) * .10 );
@@ -92,7 +99,9 @@ export const BK = { uBA: { value: null }, uBB: { value: null }, uBT: { value: nu
 {
   const get = T.ShaderChunk.lights_fragment_maps, old = 'iblIrradiance += getIBLIrradiance( geometryNormal );';
   if (!get.includes(old)) throw new Error('three.js ambient chunk changed');
-  C.lights_fragment_maps = get.replace(old, 'iblIrradiance += bakedLight( geometryNormal, geometryViewDir );') + `
+  const rad = 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );'; if (!get.includes(rad)) throw new Error('three.js radiance chunk changed');
+  if (LITE) { const c = C.cube_uv_reflection_fragment, a = 'float mipF = fract( mip );'; if (!c.includes(a)) throw new Error('three.js cube chunk changed'); C.cube_uv_reflection_fragment = c.replace(a, 'mip = floor( mip + .5 ); float mipF = 0.;'); }
+  C.lights_fragment_maps = get.replace(old, 'iblIrradiance += bakedLight( geometryNormal, geometryViewDir );').replace(rad, LITE ? 'if ( material.roughness > .55 ) radiance += iblIrradiance * .3183; else ' + rad : rad) + `
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
   radiance = mix( gBounce, radiance, gOpen );
   #ifdef USE_CLEARCOAT
@@ -140,7 +149,7 @@ export async function loadBake(terr) {
 C.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogP;\n#endif'; C.fog_vertex = '#ifdef USE_FOG\nvFogP=mvPosition.xyz;\n#endif';
 C.fog_pars_fragment = /* glsl */`#ifdef USE_FOG
   uniform vec3 fogColor; uniform float fogDensity; varying vec3 vFogP;
-${WINTER ? `  vec3 hazeAt(vec3 vp){ vec3 d=vp*mat3(viewMatrix); float l=length(d); d/=l; vec3 a=cameraPosition+d*min(l*.45,34.),b=cameraPosition+d*min(l*.85,90.); vec3 g=texture2D(uLB,(vec2(a.x,-a.z)+340.)/1160.).rgb,h=texture2D(uLB,(vec2(b.x,-b.z)+340.)/1160.).rgb; g=g*g+h*h; return vec3(.048,.056,.080)+vec3(.044,.028,.016)*exp(-max(d.y,0.)*5.)+g*.16*exp(-max(d.y,0.)*4.); }` : `  vec3 hazeAt(vec3 vp){ vec3 d=normalize(vp); float m=max(dot(d,(viewMatrix*vec4(${SV},0.)).xyz),0.); return ${HAZE_COOL}+${HAZE_WARM}*(pow(m,3.)*.40+pow(m,40.)*.8); }`}
+${WINTER ? `  vec3 hazeAt(vec3 vp){ vec3 d=vp*mat3(viewMatrix); float l=length(d); d/=l; vec3 ${LITE ? 'b=cameraPosition+d*min(l*.65,60.),h=texture2D(uLB,(vec2(b.x,-b.z)+340.)/1160.).rgb,g=h*h*2.;' : 'a=cameraPosition+d*min(l*.45,34.),b=cameraPosition+d*min(l*.85,90.); vec3 g=texture2D(uLB,(vec2(a.x,-a.z)+340.)/1160.).rgb,h=texture2D(uLB,(vec2(b.x,-b.z)+340.)/1160.).rgb; g=g*g+h*h;'} return vec3(.048,.056,.080)+vec3(.044,.028,.016)*exp(-max(d.y,0.)*5.)+g*.16*exp(-max(d.y,0.)*4.); }` : `  vec3 hazeAt(vec3 vp){ vec3 d=normalize(vp); float m=max(dot(d,(viewMatrix*vec4(${SV},0.)).xyz),0.); return ${HAZE_COOL}+${HAZE_WARM}*(pow(m,3.)*.40+pow(m,40.)*.8); }`}
 #endif`;
 C.fog_fragment = /* glsl */`#ifdef USE_FOG
   { float d=length(vFogP); float k=1.-exp(-max(d-6.,0.)*fogDensity); gl_FragColor.rgb=mix(gl_FragColor.rgb,hazeAt(vFogP),k*.92); if(any(isnan(gl_FragColor.rgb)))gl_FragColor.rgb=vec3(.05); gl_FragColor.rgb=clamp(gl_FragColor.rgb,0.,22.); }

@@ -148,7 +148,7 @@ export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot, road) {
         float k=uROn*ed.x*ed.y*step(0.,pr.w); float lod=mix(5.2,3.0,hard*damp)*(1.-gPud); vec3 rc=min(textureLod(uRefl,clamp(ru,.002,.998),lod).rgb,vec3(30.)); if(!(dot(rc,vec3(1.))<1e3))rc=radiance;
         radiance=mix(radiance,rc,k*max(gPud,hard*damp*.95)); radiance*=mix(1.,.30,(1.-uROn)*max(gPud,hard*damp)); }
       #endif`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif(uPm>.5)gl_FragColor=vec4(gPud,gWetR,0.,1.);');
-  }; mat.defines = { ...mat.defines, BAKEG: '', ...(q.alt ? { LITE: '' } : {}) }; mat.customProgramCacheKey = () => ['ground', 'slab', 'lawn', 'lot'][slab]; return mat; }, mat = mkMat(0);
+  }; mat.defines = { ...mat.defines, BAKEG: '' }; mat.customProgramCacheKey = () => ['ground', 'slab', 'lawn', 'lot'][slab]; return mat; }, mat = mkMat(0);
   const idxCache = {};
   for (let cy = 0; cy < n - 1; cy += cs) for (let cx = 0; cx < n - 1; cx += cs) {
     const w = Math.min(cs, n - 1 - cx), h = Math.min(cs, n - 1 - cy), pos = new Float32Array((w + 1) * (h + 1) * 3), nor = new Float32Array(pos.length); let k = 0;
