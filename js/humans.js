@@ -7,7 +7,7 @@ import { motionDB } from './motion.js';
 
 const NB = 22, NC = 26, NX = 30, ROW = NX * 3, HEAD = 5, RUA = 11, RCL = 10, RFO = 12, RHA = 13;
 const SKIN = /* glsl */`
-attribute vec4 aJ,aW; attribute vec2 aUv; attribute float aF; attribute vec4 iT; attribute vec2 iR; uniform highp sampler2D uPose; varying vec3 vU; varying vec4 vTint; varying float vF;
+attribute vec4 aJ,aW; attribute vec2 aUv; attribute float aF; attribute vec4 iT; attribute vec2 iR; uniform highp sampler2D uPose; varying vec3 vU; varying vec4 vTint; varying float vF,vHi;
 float lay(){ float l=iR.y; if(aF<.5)return mod(l,64.); l=floor(l/64.); if(aF>3.5||(aF>1.5&&aF<2.5))return mod(l,64.); l=floor(l/64.); return aF<1.5?mod(l,64.):floor(l/64.); }
 mat4 bone(float j){ int x=int(j+.5)*3,y=int(iR.x+.5); vec4 a=texelFetch(uPose,ivec2(x,y),0),b=texelFetch(uPose,ivec2(x+1,y),0),c=texelFetch(uPose,ivec2(x+2,y),0); return mat4(a.x,b.x,c.x,0.,a.y,b.y,c.y,0.,a.z,b.z,c.z,0.,a.w,b.w,c.w,1.); }
 mat4 skin(){ mat4 m=bone(aJ.x)*aW.x+bone(aJ.y)*aW.y; if(aW.z>.004)m+=bone(aJ.z)*aW.z+bone(aJ.w)*aW.w; return m; }`;
@@ -47,10 +47,10 @@ export function crowd(D, q, max = 128) {
   const group = new T.Group(), data = new Float32Array(ROW * max * 4), tex = new T.DataTexture(data, ROW, max, T.RGBAFormat, T.FloatType); tex.minFilter = tex.magFilter = T.NearestFilter; tex.generateMipmaps = false; const all = [], ups = { value: tex };
   const HT = { value: 0 }, mat = new T.MeshStandardMaterial({ roughness: .8 }); mat.defines = { NMAP: '', NOSNOW: '' }; mat.onBeforeCompile = s => {
     s.uniforms.HT = HT; s.uniforms.uTB = U.tb; s.uniforms.uTD = U.td; s.uniforms.uPose = ups; s.uniforms.uCol = { value: D.col }; s.uniforms.uNrm = { value: D.nrm };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN).replace('#include <beginnormal_vertex>', 'mat4 sk=skin();vec3 objectNormal=normalize(mat3(sk)*normal);vU=vec3(aUv,lay());vF=aF;vTint=iT;').replace('#include <begin_vertex>', WINTER ? `vZ=aZ;vBP=position;float pu=aF<.5?.030*aZ.x+.010*aZ.y+.007*aZ.z+.014*aZ.w:aF>3.5?.017*aZ.x+.022*aZ.y:0.;vec3 transformed=(sk*vec4(position+normal*pu,1.)).xyz;` : 'vec3 transformed=(sk*vec4(position,1.)).xyz;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN).replace('#include <beginnormal_vertex>', 'mat4 sk=skin();vec3 objectNormal=normalize(mat3(sk)*normal);vU=vec3(aUv,lay());vF=aF;vTint=iT;vHi=fract(iR.x)*3.333;').replace('#include <begin_vertex>', WINTER ? `vZ=aZ;vBP=position;float pu=aF<.5?.030*aZ.x+.010*aZ.y+.007*aZ.z+.014*aZ.w:aF>3.5?.017*aZ.x+.022*aZ.y:0.;vec3 transformed=(sk*vec4(position+normal*pu,1.)).xyz;` : 'vec3 transformed=(sk*vec4(position,1.)).xyz;');
     if (WINTER) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aZ;varying vec4 vZ;varying vec3 vBP;\n'); }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform lowp sampler2DArray uCol; varying vec3 vU; varying vec4 vTint; varying float vF; float skinK;
+      uniform lowp sampler2DArray uCol; varying vec3 vU; varying vec4 vTint; varying float vF,vHi; float skinK;
       uniform lowp sampler2DArray uNrm; uniform float HT; ${WINTER ? 'uniform vec4 uTB; uniform vec2 uTD;' : ''}
       ${WINTER ? COAT : ''}
       vec3 hueR(vec3 c,float a){ const vec3 k=vec3(.57735); float co=cos(a); return c*co+cross(k,c)*sin(a)+k*dot(k,c)*(1.-co); }`)
@@ -70,9 +70,11 @@ export function crowd(D, q, max = 128) {
           // cloth: the nap stands up from the weave and catches light at the edges, from the sky as well as from the sun or a lamp
           float nap=pow(1.-nv,3.); vec3 fz=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),.35)+.022; reflectedLight.directDiffuse+=sl*fz*nap*cl*(.16*clamp(nl*.6+.4,0.,1.)+.34*bk*bk);
           reflectedLight.indirectDiffuse*=1.+cl*(1.15*pow(1.-nv,2.4)-.10); reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(1.07,.985,.95),skinK);
-          if(hair)reflectedLight.directDiffuse+=sl*diffuseColor.rgb*(.10+.55*bk*bk*bk)*nap; }${WINTER ? `
+          if(hair)reflectedLight.directDiffuse+=sl*diffuseColor.rgb*(.10+.55*bk*bk*bk)*nap;
+          if(vHi>.01)reflectedLight.indirectDiffuse+=vec3(.10,.42,1.)*vHi*(pow(1.-nv,2.6)*${WINTER ? '.34' : '.75'}+${WINTER ? '.007' : '.012'}); }      // somebody has a job for you: a thin blue edge, the colour of his mark on the map
+        ${WINTER ? `
         if(uTB.w>.5){ vec3 d=cameraPosition-vViewPosition*mat3(viewMatrix)-uTB.xyz; if(d.y>-.2&&d.y<3.3&&abs(d.x*uTD.x-d.z*uTD.y)<7.7&&abs(d.x*uTD.y+d.z*uTD.x)<1.35){ float up=inverseTransformDirection(geometryNormal,viewMatrix).y; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.88,.68)*(.62+.45*up)*.95; } }      // sitting in a lit tram` : ''}`);
-  }; mat.customProgramCacheKey = () => 'human4';
+  }; mat.customProgramCacheKey = () => 'human5';
   const dep = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); dep.onBeforeCompile = s => { s.uniforms.uPose = ups; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN).replace('#include <begin_vertex>', 'vec3 transformed=(skin()*vec4(position,1.)).xyz;if(aF>.5&&aF<1.5)transformed=vec3(0.,-900.,0.);'); }; dep.customProgramCacheKey = () => 'humanD3';
   const sets = D.who.map((w, wi) => w.g.map(g0 => { if (!g0) return null; const cap = 40, g = new T.InstancedBufferGeometry(); for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); g.setIndex(g0.index); const R = new T.InstancedBufferAttribute(new Float32Array(cap * 2), 2), C = new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4); g.setAttribute('iR', R); g.setAttribute('iT', C); g.instanceCount = 0; const m = new T.Mesh(g, mat); m.customDepthMaterial = dep; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; group.add(m); return { m, g, R, C, n: 0, cap }; }));
   const Q = new Float32Array(NB * 4), P = new Float32Array(NB * 3), l = new Float32Array(4), par = D.par;
@@ -146,7 +148,7 @@ export function crowd(D, q, max = 128) {
     joints(o) { pose(o, 0, 0); return Array.from(P); },
     add(id, o) { const w = D.who.findIndex(e => e.id === id); const a = { w, s: 1, ry: 0, px3: 0, py3: 0, pz3: 0, t: Math.random() * 9, t2: Math.random() * 9, mix: 0, look: 0, tint: [0, 1, 0, 1], on: true, sd: Math.random(), ...o }; if (typeof a.clip === 'string') a.clip = D.clips[a.clip]; if (typeof a.clip2 === 'string') a.clip2 = D.clips[a.clip2]; all.push(a); return a; },
     update(cam, dir, far) { let r = 0, hq = 0; HT.value = (HT.value + 1) % 16; for (const s of sets) for (const e of s) if (e) e.n = e.ns = e.nm = 0; for (const o of all) o.dd = o.on ? Math.hypot(o.px3 - cam.x, o.pz3 - cam.z) : 1e9; order ||= all.slice(); if (order.length !== all.length) order = all.slice(); order.sort((a, b) => a.dd - b.dd);
-      for (const o of order) { o.seen = false; if (!o.on || r >= max) continue; const dx = o.px3 - cam.x, dz = o.pz3 - cam.z, d = o.dd; if (d > far || (d > 9 && dx * dir.x + dz * dir.z < d * .3)) continue; const lv = d < hue[0] && hq < HQ ? (hq++, 0) : d < hue[1] ? 1 : 2, e = sets[o.w][lv] || sets[o.w][1]; if (e.n >= e.cap) continue; pose(o, r, lv === 0); e.R.setXY(e.n, r, D.who[o.w].lay); e.C.setXYZW(e.n, ...o.tint); e.n++; if (d < 42) e.ns = e.n; if (d < 26) e.nm = e.n; r++; o.seen = true; }
+      for (const o of order) { o.seen = false; if (!o.on || r >= max) continue; const dx = o.px3 - cam.x, dz = o.pz3 - cam.z, d = o.dd; if (d > far || (d > 9 && dx * dir.x + dz * dir.z < d * .3)) continue; const lv = d < hue[0] && hq < HQ ? (hq++, 0) : d < hue[1] ? 1 : 2, e = sets[o.w][lv] || sets[o.w][1]; if (e.n >= e.cap) continue; pose(o, r, lv === 0); e.R.setXY(e.n, r + (o.hi ? Math.min(1, o.hi) * .3 : 0), D.who[o.w].lay); e.C.setXYZW(e.n, ...o.tint); e.n++; if (d < 42) e.ns = e.n; if (d < 26) e.nm = e.n; r++; o.seen = true; }
       tex.needsUpdate = r > 0; for (const s of sets) for (const e of s) if (e) { e.g.instanceCount = e.n; e.m.visible = e.n > 0; if (e.n) e.R.needsUpdate = e.C.needsUpdate = true; } } };
   return api;
 }
