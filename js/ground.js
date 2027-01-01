@@ -18,7 +18,8 @@ export function buildLift(terr, pave, lawn, lot) {
   const t = new T.DataTexture(D, N, N, T.RedFormat); t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; terr.liftTex = t;
 }
 
-export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot, road) {
+export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot, road, opts = {}) {
+  const isAP = opts.district === 'airport';
   const W2 = { pave, lawn, lot }, S = 2.5, n = terr.n, chunks = new T.Group(), cs = 76;
   const mkMat = slab => { const mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }); mat.name = ['ground', 'slab', 'lawn', 'lot'][slab]; if (slab) mat.defines = { ...mat.defines, [['', 'SLAB', 'LAWN', 'LOT'][slab]]: 1 };
   mat.onBeforeCompile = s => {
@@ -82,16 +83,16 @@ export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot, road) {
       lum=dot(c,vec3(.4,.5,.1)); vec3 grass=mix(vec3(.074,.116,.021),vec3(.156,.186,.036),nC.r*.6+nB.r*.4)*(.42+lum*3.6); litter=smoothstep(.34,.92,m2.b+(nC.g-.5)*.55+(nB.g-.5)*.5); c=grass;
       if(litter>.003){ vec3 lc,ln; lay(5.,e*.62,lc,ln); lc=nrmc(5.,lc)*mix(vec3(.105,.066,.022),vec3(.235,.150,.030),smoothstep(.35,.7,nB.r+(nD.g-.5)*.5)); c=mix(grass,lc,litter*.88); nn=mix(nn,ln,litter*.8); }
       mud=clamp(smoothstep(.55,.75,nB.b+(nC.g-.5)*.5+m2.b*.12)*(.35+.65*m2.b)+smoothstep(-1.3,-.1,max(road,side))*.65,0.,1.); if(mud>.003){ lay(3.,e*.62,c2,n2); c=mix(c,c2*vec3(.70,.60,.50),mud*.82*(1.-litter*.55)); nn=mix(nn,n2,mud*.85); } }
-      // -- pitch, courts
-      if(kG>0.){ lay(4.,e*.42,c2,n2); c=mix(c,c2*vec3(1.02,.98,.92),kG); nn=mix(nn,n2,kG); }
+      // -- pitch, courts (or PAG-14 concrete airport apron slabs in airport district)
+      if(kG>0.){ ${isAP ? `vec2 aq=e/6.0, af=abs(fract(aq)-.5); float aj=smoothstep(.475,.498,max(af.x,af.y)); vec3 apc=vec3(.30,.305,.295)*(.88+.24*fract(sin(dot(floor(aq),vec2(12.989,78.233)))*43758.5)); lay(4.,e*.28,c2,n2); c2=mix(apc,nrmc(4.,c2)*apc*1.12,.55)*(1.-.58*aj); c=mix(c,c2,kG); nn=mix(nn,n2,kG);` : `lay(4.,e*.42,c2,n2); c=mix(c,c2*vec3(1.02,.98,.92),kG); nn=mix(nn,n2,kG);`} }
       if(kC>0.){ lay(1.,e*.5,c2,n2); c=mix(c,c2*vec3(.66,.16,.12)*1.5,kC); nn=mix(nn,mix(n2,vec3(.5,.5,n2.b),.4),kC); }
       // -- footpaths: pale patched asphalt
       float hR=40.,hS=40.,crk=0.,crS=0.;
       if(kS>0.){ tarmac(e+vec2(7.3,3.1),2.,.62+.38*step(.5,nA.b),0.,fw,nB,nC,smoothstep(.50,.56,nA.g),c2,n2,hS,crS); c2=c2*1.32+vec3(.012,.010,.006); hS+=9.; vec3 c3,n3;
         #ifdef SLAB
-        { float tile=smoothstep(.0,.6,min(min(e.x-3.4,43.-e.x),min(e.y-61.,105.5-e.y))); // the forecourt of Europlaza is set in small brick pavers
+        ${isAP ? `{ float edge=smoothstep(.62,.0,side)+smoothstep(.9,.0,abs(side-.1))*.4; vec3 c4,n4; lay(3.,e*.55,c4,n4); c2=mix(c2,nrmc(3.,c4)*vec3(.092,.068,.044),clamp(edge*(.25+.95*nC.g),0.,1.)*.45); }` : `{ float tile=smoothstep(.0,.6,min(min(e.x-3.4,43.-e.x),min(e.y-61.,105.5-e.y))); // the forecourt of Europlaza is set in small brick pavers
           if(tile>.01){ vec2 q=mat2(.946,.324,-.324,.946)*e; lay(6.,q*.42,c3,n3); c3=nrmc(6.,c3)*mix(vec3(.170,.128,.108),vec3(.205,.180,.158),smoothstep(.45,.6,nB.r)); c2=mix(c2,c3,tile); n2=mix(n2,n3,tile); }
-          float edge=smoothstep(.62,.0,side)+smoothstep(.9,.0,abs(side-.1))*.4; vec3 c4,n4; lay(3.,e*.55,c4,n4); c2=mix(c2,nrmc(3.,c4)*vec3(.092,.068,.044),clamp(edge*(.25+.95*nC.g),0.,1.)*.75); }
+          float edge=smoothstep(.62,.0,side)+smoothstep(.9,.0,abs(side-.1))*.4; vec3 c4,n4; lay(3.,e*.55,c4,n4); c2=mix(c2,nrmc(3.,c4)*vec3(.092,.068,.044),clamp(edge*(.25+.95*nC.g),0.,1.)*.75); }`}
         #endif
         c=mix(c,c2,kS); nn=mix(nn,n2,kS); }
       #ifndef SLAB
@@ -101,7 +102,7 @@ export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot, road) {
       #endif
       // -- carriageway: cracked scan, repair patches, tyre-polished lanes, dirt along the kerb
       // Libknekhta and Sovetskaya were relaid: smooth, pale and dry in the panoramas. The side streets and yards keep their cracks.
-      float relaid=max(1.-smoothstep(5.2,7.4,abs(e.x-(32.5-.3608*e.y-.0000152*e.y*e.y))*.94),1.-smoothstep(8.,10.5,abs(e.y-(106.9+.27*e.x))*.965))*kR;
+      float relaid=${isAP ? 'kR*0.72' : 'max(1.-smoothstep(5.2,7.4,abs(e.x-(32.5-.3608*e.y-.0000152*e.y*e.y))*.94),1.-smoothstep(8.,10.5,abs(e.y-(106.9+.27*e.x))*.965))*kR'};
       #ifdef LOT
       relaid*=1.-lot;
       #endif
@@ -148,7 +149,7 @@ export function buildGround(terr, M, arr, q, wallLine, pave, lawn, lot, road) {
         float k=uROn*ed.x*ed.y*step(0.,pr.w); float lod=mix(5.2,3.0,hard*damp)*(1.-gPud); vec3 rc=min(textureLod(uRefl,clamp(ru,.002,.998),lod).rgb,vec3(30.)); if(!(dot(rc,vec3(1.))<1e3))rc=radiance;
         radiance=mix(radiance,rc,k*max(gPud,hard*damp*.95)); radiance*=mix(1.,.30,(1.-uROn)*max(gPud,hard*damp)); }
       #endif`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif(uPm>.5)gl_FragColor=vec4(gPud,gWetR,0.,1.);');
-  }; mat.defines = { ...mat.defines, BAKEG: '' }; mat.customProgramCacheKey = () => ['ground', 'slab', 'lawn', 'lot'][slab]; return mat; }, mat = mkMat(0);
+  }; mat.defines = { ...mat.defines, BAKEG: '' }; mat.customProgramCacheKey = () => ['ground', 'slab', 'lawn', 'lot'][slab] + (isAP ? '_ap' : ''); return mat; }, mat = mkMat(0);
   const idxCache = {};
   for (let cy = 0; cy < n - 1; cy += cs) for (let cx = 0; cx < n - 1; cx += cs) {
     const w = Math.min(cs, n - 1 - cx), h = Math.min(cs, n - 1 - cy), pos = new Float32Array((w + 1) * (h + 1) * 3), nor = new Float32Array(pos.length); let k = 0;

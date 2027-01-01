@@ -139,12 +139,12 @@ vec3 bakedLight( vec3 n, vec3 vd ){
   // every material gets the four textures, whatever else it does to its own shader
   const P = T.Material.prototype, none = P.onBeforeCompile, wrap = f => { const w = function (s, r) { Object.assign(s.uniforms, BK, SH); if (WINTER) Object.assign(s.uniforms, LP); f.call(this, s, r); }; w.toString = () => String(f); return w; }, plain = wrap(none); Object.defineProperty(P, 'onBeforeCompile', { configurable: true, get() { return this._obw || plain; }, set(f) { this._obw = wrap(f); } });
 }
-export async function loadBake(terr) {
-  const px = async u => { const b = await img(u), c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); return x.getImageData(0, 0, b.width, b.height).data; }, N = 465, L = 8, [A, B, D] = await Promise.all((WINTER ? ['b1', 'n2', 'n3'] : ['b1', 'b2', 'b3']).map(k => px(`data/${k}.webp`))), a = new Uint8Array(N * N * L * 4), b = new Uint8Array(a.length);
+export async function loadBake(terr, dir = 'data/') {
+  const px = async u => { const b = await img(u), c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); b.close?.(); return x.getImageData(0, 0, c.width, c.height).data; }, N = 465, L = 8, [A, B, D] = await Promise.all((WINTER ? ['b1', 'n2', 'n3'] : ['b1', 'b2', 'b3']).map(k => px(`${dir}${k}.webp`))), a = new Uint8Array(N * N * L * 4), b = new Uint8Array(a.length);
   let o = 0; for (let k = 0; k < L; k++) for (let j = 0; j < N; j++) { let i = (((k >> 2) * N + j) * N * 4 + (k & 3) * N) * 4; for (let x = 0; x < N; x++, i += 4, o += 4) { a[o] = A[i]; a[o + 1] = A[i + 1]; a[o + 2] = A[i + 2]; a[o + 3] = D[i]; b[o] = B[i]; b[o + 1] = B[i + 1]; b[o + 2] = B[i + 2]; b[o + 3] = D[i + 1]; } }
   const vol = d => { const t = new T.Data3DTexture(d, N, N, L); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; };
   BK.uBA.value = vol(a); BK.uBB.value = vol(b); const hf = new Uint16Array(terr.f.length); for (let i = 0; i < hf.length; i++) hf[i] = T.DataUtils.toHalfFloat(terr.f[i]); const h = new T.DataTexture(hf, terr.n, terr.n, T.RedFormat, T.HalfFloatType); h.minFilter = h.magFilter = T.LinearFilter; h.needsUpdate = true; BK.uBT.value = h;
-  const g = new T.Texture(await img('data/b0.webp')); g.format = T.RedFormat; g.flipY = false; g.colorSpace = T.NoColorSpace; g.minFilter = T.LinearFilter; g.generateMipmaps = false; g.unpackAlignment = 1; g.needsUpdate = true; BK.uBG.value = g;
+  const g = new T.Texture(await img(`${dir}b0.webp`)); g.format = T.RedFormat; g.flipY = false; g.colorSpace = T.NoColorSpace; g.minFilter = T.LinearFilter; g.generateMipmaps = false; g.unpackAlignment = 1; g.needsUpdate = true; BK.uBG.value = g;
 }
 C.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogP;\n#endif'; C.fog_vertex = '#ifdef USE_FOG\nvFogP=mvPosition.xyz;\n#endif';
 C.fog_pars_fragment = /* glsl */`#ifdef USE_FOG

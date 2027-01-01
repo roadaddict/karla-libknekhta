@@ -15,8 +15,8 @@ vec3 trk(vec2 e){ vec2 d=abs(e-uTW.xy); return textureLod(uTK,e/${PER.toFixed(1)
 float clod(vec2 e,float dp){ float a=textureLod(uNoise,e*.21,0.).r-.5,b=textureLod(uNoise,e.yx*.47+.3,0.).g-.5; return smoothstep(.30,.62,dp)*(a*.30+b*.17); }
 float press(float dep,vec3 k){ return -min(dep*.80,.24)*k.r+min(.055,.012+dep*.14)*k.g; }`;
 
-export async function loadWinter(terr, tx, gl, renderer, base, size) {
-  const arr = textureArrays(gl, renderer, base, ['sn_tar', 'sn_slush', 'sn_clod', 'sn_trod', 'sn_fresh'], size); const data = t => { t.colorSpace = T.NoColorSpace; t.flipY = false; t.needsUpdate = true; return t; }, [S, GL, a, bin, LN] = await Promise.all([tx('data/snow.webp', 0, 0, 1), tx('data/glow.webp', 0, 0, 1), tx('snow_a.jpg', 0, 1, 4, 1), fetch('data/winter.bin').then(r => r.arrayBuffer()), tx('data/lane.webp', 0, 0, 1)]);
+export async function loadWinter(terr, tx, gl, renderer, base, size, dir = 'data/') {
+  const arr = textureArrays(gl, renderer, base, ['sn_tar', 'sn_slush', 'sn_clod', 'sn_trod', 'sn_fresh'], size); const data = t => { t.colorSpace = T.NoColorSpace; t.flipY = false; t.needsUpdate = true; return t; }, [S, GL, a, bin, LN] = await Promise.all([tx(`${dir}snow.webp`, 0, 0, 1), tx(`${dir}glow.webp`, 0, 0, 1), tx('snow_a.jpg', 0, 1, 4, 1), fetch(`${dir}winter.bin`).then(r => r.arrayBuffer()), tx(`${dir}lane.webp`, 0, 0, 1)]);
   WU.uLN.value = LN; [WU.uGA.value, WU.uGN.value] = await arr; for (const t of [S, GL, LN]) { data(t); t.minFilter = T.LinearFilter; t.generateMipmaps = false; } data(a); WU.uSW.value = S; LP.uSN1.value = a; LP.uLB.value = GL;
   const hl = new Uint32Array(bin, 0, 1)[0], H = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, hl))), n = H.L.length, cs = H.n, gi = new Uint16Array(bin, 4 + hl, cs * cs * 4), sh = new Uint8Array(bin, 4 + hl + gi.length * 2, n * H.S * 2);
   const C = [[1, .62, .29], [1, .70, .40], [1, .74, .40], [.80, .92, 1]], L = new Float32Array(n * 8);

@@ -80,15 +80,18 @@ body:not(.ready) .veh{margin-top:14px;max-width:470px}body:not(.ready) .veh butt
   <p id="found" hidden></p>
   <div id="loading"><div id="loadmsg">Starting</div><div><i id="bar"></i></div></div>
   <div class="veh" id="veh" role="group" aria-label="What to ride"><button id="v-jawa" aria-pressed="true"><img src="img/jawa.webp" width="480" height="270" alt=""><span><b>Jawa</b>with the sidecar</span></button><button id="v-niva" aria-pressed="false"><img src="img/niva.webp" width="480" height="270" alt=""><span><b>Niva 2121</b>old, rusty, goes anywhere</span></button></div>
-  <div class="q sea" style="margin-top:12px" role="group" aria-label="Season"><button id="s-autumn" aria-pressed="true">Autumn morning</button><button id="s-winter" aria-pressed="false">Winter evening</button></div>
+  <div class="q dist" style="margin-top:12px" role="group" aria-label="District"><button id="d-libknekhta" aria-pressed="true">Карла Либкнехта, 130А</button><button id="d-airport" aria-pressed="false">Аэропорт Иркутск</button></div>
+  <div class="q sea" style="margin-top:8px" role="group" aria-label="Season"><button id="s-autumn" aria-pressed="true">Autumn morning</button><button id="s-winter" aria-pressed="false">Winter evening</button></div>
   <div class="row"><button id="go" hidden disabled>Start riding</button><div class="q"><button id="q-fps" aria-pressed="false">Frame rate</button><button id="again" type="button" hidden>Play quests again</button></div></div>
   <script>
   // Pictures and jobs while the street loads
   (function () {
+    var AP = /[?&]district=airport\b/.test(location.search);
     var W = /[?&]winter/.test(location.search); try { if (!W && !/[?&]autumn/.test(location.search)) W = localStorage.getItem('kl130a-season') === 'winter'; } catch (e) { }
-    var J = [['wall', 'Найди граффити BTCREW', 'Большая каменная стена где-то на Декабрьских Событий', '+100 ₽', 40], ['cat', 'Верни Мурку домой', 'Рыжая, на груди белое. Тётя Валя ждёт у подъезда', '+120 ₽', 55], ['side', 'Покажи занос', 'Серёжка в коляске и хочет боком, как в кино', '+100 ₽', 60], ['friend', 'Забери одноклассника', 'Декабрьских Событий, 103. На «Ниве» места всем хватит', '+300 ₽', 55], ['lads', 'Развези бутылки', 'Пацаны на корточках ждут в каждом дворе', 'до 09:00', 55], ['bath', 'Увези чугунную ванну', 'На крыше «Нивы». Она выдержит. Наверное', '+350 ₽', 60], ['cop', 'Уйди от участкового', 'Три звезды, и за тобой едет уазик с мигалкой', '+40 ₽', 50]];
-    if (W) { J[4][3] = 'до 19:00'; J = [J[3], J[2], J[6], J[0], J[1], J[4], J[5]]; }
+    var J = AP ? [['lads', 'Аэропорт Иркутск', 'ул. Ширямова, 13 и 13Б · Привокзальная площадь', 'IKT', 55]] : [['wall', 'Найди граффити BTCREW', 'Большая каменная стена где-то на Декабрьских Событий', '+100 ₽', 40], ['cat', 'Верни Мурку домой', 'Рыжая, на груди белое. Тётя Валя ждёт у подъезда', '+120 ₽', 55], ['side', 'Покажи занос', 'Серёжка в коляске и хочет боком, как в кино', '+100 ₽', 60], ['friend', 'Забери одноклассника', 'Декабрьских Событий, 103. На «Ниве» места всем хватит', '+300 ₽', 55], ['lads', 'Развези бутылки', 'Пацаны на корточках ждут в каждом дворе', 'до 09:00', 55], ['bath', 'Увези чугунную ванну', 'На крыше «Нивы». Она выдержит. Наверное', '+350 ₽', 60], ['cop', 'Уйди от участкового', 'Три звезды, и за тобой едет уазик с мигалкой', '+40 ₽', 50]];
+    if (W && !AP) { J[4][3] = 'до 19:00'; J = [J[3], J[2], J[6], J[0], J[1], J[4], J[5]]; }
     var A = document.getElementById('art'), B = document.getElementById('job'), n = 0, old = null, T = 0;
+    if (AP) { document.title = 'Аэропорт Иркутск'; document.querySelector('h1').textContent = 'Аэропорт Иркутск'; B.children[0].textContent = J[0][1]; B.children[1].textContent = J[0][2]; B.children[2].textContent = J[0][3]; B.classList.add('in'); return; }
     function show() {
       if (document.body.classList.contains('ready')) { setTimeout(function () { document.body.classList.add('gone'); A.textContent = ''; }, 1300); return; }
       var j = J[n % J.length], d = document.createElement('div'), left = 2; d.className = 'sl' + (n % 2 ? ' r' : ''); d.style.setProperty('--x', j[4] + '%'); n++;
@@ -104,10 +107,16 @@ body:not(.ready) .veh{margin-top:14px;max-width:470px}body:not(.ready) .veh butt
     function pick(v) { window.PICK = v; V.forEach(function (n) { $('v-' + n).setAttribute('aria-pressed', String(n === v)); }); }
     pick(k === 'niva' ? 'niva' : 'jawa');
     V.forEach(function (n) { $('v-' + n).addEventListener('click', function () { pick(n); put('kl130a-v', n); }); });
+    var AP = /[?&]district=airport\b/.test(location.search);
+    $('d-airport').setAttribute('aria-pressed', String(AP)); $('d-libknekhta').setAttribute('aria-pressed', String(!AP));
     var W = /[?&]winter/.test(location.search), A = /[?&]autumn/.test(location.search); try { if (!W && !A) W = localStorage.getItem('kl130a-season') === 'winter'; } catch (e) { }
     $('s-winter').setAttribute('aria-pressed', String(W)); $('s-autumn').setAttribute('aria-pressed', String(!W));
-    if (W) { $('intro').textContent = 'Irkutsk, 27 December, five past six in the evening, twenty below. Lamps, snow up to the knee, a crate of empty beer bottles in the sidecar. The lads still squat in every yard. Do the round and be home at 130A before seven.'; $('clock').textContent = '18:05'; }
-    ['autumn', 'winter'].forEach(function (n) { $('s-' + n).addEventListener('click', function () { if ((n === 'winter') === W) return; put('kl130a-season', n); var kept = false; try { kept = localStorage.getItem('kl130a-season') === n; } catch (e) { } if (kept && !/[?&](winter|autumn)/.test(location.search)) location.reload(); else location.href = location.pathname + (kept ? '' : '?' + n); }); });
+    if (AP) { $('intro').textContent = W ? 'Irkutsk Airport, 27 December, five past six in the evening, twenty below. Floodlit blue terminals, warm sodium lamps along ul. Shiryamova, deep snowbanks across Airport Square, and frosty airliners on the apron.' : 'Irkutsk Airport, ul. Shiryamova, just after rain in low golden sun. Domestic and International terminals, Azimut Hotel across the square, and parked aircraft on the apron. Ride the Jawa or Niva around Airport Square.'; if (W) $('clock').textContent = '18:05'; }
+    else if (W) { $('intro').textContent = 'Irkutsk, 27 December, five past six in the evening, twenty below. Lamps, snow up to the knee, a crate of empty beer bottles in the sidecar. The lads still squat in every yard. Do the round and be home at 130A before seven.'; $('clock').textContent = '18:05'; }
+    function goDist(d) { var u = new URL(location.href); if (d === 'libknekhta') u.searchParams.delete('district'); else u.searchParams.set('district', d); location.href = u.pathname + u.search; }
+    $('d-libknekhta').addEventListener('click', function () { if (AP) goDist('libknekhta'); });
+    $('d-airport').addEventListener('click', function () { if (!AP) goDist('airport'); });
+    ['autumn', 'winter'].forEach(function (n) { $('s-' + n).addEventListener('click', function () { if ((n === 'winter') === W) return; put('kl130a-season', n); var u = new URL(location.href); u.searchParams.delete(n === 'winter' ? 'autumn' : 'winter'); u.searchParams.set(n, ''); location.href = u.pathname + u.search; }); });
   })();
   </script>
   <p class="keys">W A S D or arrows to ride, Space handbrake (with steering: slide), Q looks back, E throws a bottle, T talks, H horn, R back to the road, P pause, M sound, I frame rate</p>

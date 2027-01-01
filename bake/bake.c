@@ -10,12 +10,12 @@ static RTCScene SC; static float*TR; static int NT; static float*TH; static floa
 static int NTR; static float*TC; /* cx cy cz rx ry rz sigma */ static int*CI,*CL; 
 #define G0 -440.f
 #define CS 8.f
-#define CN 110
-#define N 305
+#define CN 162
+#define N 465
 #define K 8
 static const float HA=1.6f,HB=.66f; static float hz(int k){return HA*(powf(2,k*HB)-1)+.25f;}
 static float*SK,*BO; static unsigned char*OK; static int haveVol; static int RAYS,mode; static float*GM;
-static inline float terr(float x,float n){float u=(x+340)/2.5f,w=(n+340)/2.5f;u=u<0?0:u>303.99f?303.99f:u;w=w<0?0:w>303.99f?303.99f:w;int i=u,j=w;float a=u-i,b=w-j;float*F=TH+j*N+i;return a+b<1?F[0]+(F[1]-F[0])*a+(F[N]-F[0])*b:F[N+1]+(F[N]-F[N+1])*(1-a)+(F[1]-F[N+1])*(1-b);}
+static inline float terr(float x,float n){float u=(x+340)/2.5f,w=(n+340)/2.5f;u=u<0?0:u>463.99f?463.99f:u;w=w<0?0:w>463.99f?463.99f:w;int i=u,j=w;float a=u-i,b=w-j;float*F=TH+j*N+i;return a+b<1?F[0]+(F[1]-F[0])*a+(F[N]-F[0])*b:F[N+1]+(F[N]-F[N+1])*(1-a)+(F[1]-F[N+1])*(1-b);}
 static inline unsigned rn(unsigned*s){*s^=*s<<13;*s^=*s>>17;*s^=*s<<5;return *s;} static inline float rf(unsigned*s){return (rn(s)>>8)*(1.f/16777216);}
 // optical depth through tree crowns, and optionally the depth where a random threshold is crossed
 static float crowns(V o,V d,float tmax,float thr,float*th){ float L=sqrtf(d.x*d.x+d.z*d.z),tau=0; *th=-1; float seg=L>1e-4f?CS/L*.999f:tmax; float x=o.x,z=o.z; int last=-1; float tcur=0; int seen[64],ns=0; float hits[64][3]; int nh=0;
@@ -35,7 +35,7 @@ static V trace(V p,V d,unsigned*s,V*skyL){ struct RTCRayHit r __attribute__((ali
   float T=r.hit.geomID==(unsigned)-1?1e9f:r.ray.tfar,th; float thr=-logf(fmaxf(1e-6f,rf(s))); crowns(p,d,T,thr,&th); *skyL=v(0,0,0);
   if(th>=0){ V q=add(p,mul(d,th)); float vis=sunv(q); V a=amb(q,v(0,1,0)); V L=add(mul(ES,vis*.38f),mul(a,.75f)); return mulv(L,mul(v(.17f,.135f,.045f),.3183f)); }
   if(T>1e8f){ if(d.y>-.02f)*skyL=sky(v(d.x,fabsf(d.y),d.z)); else *skyL=v(0,0,0); return d.y>-.02f?v(0,0,0):mul(v(.12f,.115f,.09f),.8f); }
-  V n=norm(v(r.hit.Ng_x,r.hit.Ng_y,r.hit.Ng_z)); if(dot(n,d)>0)n=mul(n,-1); V q=add(add(p,mul(d,T)),mul(n,.03f)),al; if(r.hit.geomID==1){int i=(q.x+340)/760*GN,j=(-q.z+340)/760*GN;i=i<0?0:i>=GN?GN-1:i;j=j<0?0:j>=GN?GN-1:j;float*g=GA+(j*GN+i)*3;al=v(g[0],g[1],g[2]);}else{float*t=TR+r.hit.primID*3;al=v(t[0],t[1],t[2]);}
+  V n=norm(v(r.hit.Ng_x,r.hit.Ng_y,r.hit.Ng_z)); if(dot(n,d)>0)n=mul(n,-1); V q=add(add(p,mul(d,T)),mul(n,.03f)),al; if(r.hit.geomID==1){int i=(q.x+340)/1160*GN,j=(-q.z+340)/1160*GN;i=i<0?0:i>=GN?GN-1:i;j=j<0?0:j>=GN?GN-1:j;float*g=GA+(j*GN+i)*3;al=v(g[0],g[1],g[2]);}else{float*t=TR+r.hit.primID*3;al=v(t[0],t[1],t[2]);}
   float c=dot(n,SUN); V E=amb(q,n); if(c>0)E=add(E,mul(ES,c*sunv(q))); return mulv(E,mul(al,.3183f)); }
 static int next; static pthread_mutex_t mu=PTHREAD_MUTEX_INITIALIZER; static float*SK2,*BO2; static int rowsN;
 static void*work(void*_){ float*D=malloc(RAYS*12); for(int i=0;i<RAYS;i++){float z=1-(2*i+1.f)/RAYS,r=sqrtf(1-z*z),a=i*2.39996323f;D[i*3]=r*cosf(a);D[i*3+1]=z;D[i*3+2]=r*sinf(a);}
@@ -43,9 +43,9 @@ static void*work(void*_){ float*D=malloc(RAYS*12); for(int i=0;i<RAYS;i++){float
     if(mode==0)for(int k=0;k<K;k++)for(int i=0;i<N;i++){ int o=(k*N+j)*N+i; if(!OK[o])continue; float x=-340+i*2.5f,n=-340+j*2.5f; V p=v(x,terr(x,n)+hz(k),-n); float a=rf(&s)*6.2831853f,ca=cosf(a),sa=sinf(a),t=rf(&s)*2/RAYS; double S0=0,S[3]={0},B[3]={0},By=0,Bl=0;
       for(int q=0;q<RAYS;q++){ float y=D[q*3+1]-t; if(y<-1)y+=2; float rr=sqrtf(fmaxf(0,1-y*y)),r0=sqrtf(fmaxf(1e-9f,1-D[q*3+1]*D[q*3+1])); V d=v((D[q*3]*ca-D[q*3+2]*sa)/r0*rr,y,(D[q*3]*sa+D[q*3+2]*ca)/r0*rr),sl; V L=trace(p,d,&s,&sl); float l=sl.x*.3f+sl.y*.59f+sl.z*.11f; S0+=l;S[0]+=l*d.x;S[1]+=l*d.y;S[2]+=l*d.z; B[0]+=L.x;B[1]+=L.y;B[2]+=L.z; float bl=L.x*.3f+L.y*.59f+L.z*.11f; Bl+=bl; By+=bl*d.y; }
       float w=12.566371f/RAYS; SK2[o*4]=S0*w*.25f; for(int c=0;c<3;c++)SK2[o*4+1+c]=S[c]*w*.5f,BO2[o*4+c]=B[c]*w*.25f; BO2[o*4+3]=Bl>1e-9?2*By/Bl:0; }
-    else for(int i=0;i<rowsN;i++){ float x=-340+(i+.5f)*760/rowsN,n=-340+(j+.5f)*760/rowsN; if(OK[j*rowsN+i]==0){GM[j*rowsN+i]=-1;continue;} V p=v(x,terr(x,n)+.19f,-n); double E=0; float a=rf(&s)*6.28f; int M=RAYS; for(int q=0;q<M;q++){ float u=(q+rf(&s))/M,r=sqrtf(u),f=a+q*2.39996323f; V d=v(r*cosf(f),sqrtf(1-u),r*sinf(f)); struct RTCRay R __attribute__((aligned(16))); if(occl(p,d,300))continue; float th; float T=expf(-crowns(p,d,300,1e9f,&th)); V L=sky(d); E+=T*(L.x*.3f+L.y*.59f+L.z*.11f); } GM[j*rowsN+i]=E*3.14159265f/M; } }
+    else for(int i=0;i<rowsN;i++){ float x=-340+(i+.5f)*1160/rowsN,n=-340+(j+.5f)*1160/rowsN; if(OK[j*rowsN+i]==0){GM[j*rowsN+i]=-1;continue;} V p=v(x,terr(x,n)+.19f,-n); double E=0; float a=rf(&s)*6.28f; int M=RAYS; for(int q=0;q<M;q++){ float u=(q+rf(&s))/M,r=sqrtf(u),f=a+q*2.39996323f; V d=v(r*cosf(f),sqrtf(1-u),r*sinf(f)); struct RTCRay R __attribute__((aligned(16))); if(occl(p,d,300))continue; float th; float T=expf(-crowns(p,d,300,1e9f,&th)); V L=sky(d); E+=T*(L.x*.3f+L.y*.59f+L.z*.11f); } GM[j*rowsN+i]=E*3.14159265f/M; } }
   return 0;}
-static void run(){ next=0; pthread_t t[2]; for(int i=0;i<2;i++)pthread_create(t+i,0,work,0); for(int i=0;i<2;i++)pthread_join(t[i],0); }
+static void run(){ next=0; pthread_t t[4]; for(int i=0;i<4;i++)pthread_create(t+i,0,work,0); for(int i=0;i<4;i++)pthread_join(t[i],0); }
 static void*rd(const char*f,long*n){FILE*h=fopen(f,"rb");if(!h){perror(f);exit(1);}fseek(h,0,2);*n=ftell(h);rewind(h);void*p=malloc(*n);if(fread(p,1,*n,h)!=*n)exit(2);fclose(h);return p;}
 static void wr(const char*f,void*p,long n){FILE*h=fopen(f,"wb");fwrite(p,1,n,h);fclose(h);}
 int main(int c,char**a){ RAYS=atoi(a[1]); int it=atoi(a[2]),gn=atoi(a[3]),gr=atoi(a[4]); long n; float*t=rd("tris.bin",&n); NT=n/48; TH=rd("terr.f32",&n); GA=rd("galb.f32",&n); GN=sqrt(n/12); ENV=rd("env.f32",&n); EW=1024;EH=512; TC=rd("trees.f32",&n); NTR=n/28; float*sk=rd("ska.f32",&n); memcpy(SKA,sk,40); SUN=v(cosf(.868f)*cosf(.227f),sinf(.227f),sinf(.868f)*cosf(.227f));

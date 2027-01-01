@@ -49,7 +49,8 @@ export function clearWay(W) {
     return { c, n, x, y, ...b, side: Math.sign(b.lat), par: Math.abs(Math.cos(a) * b.ux + Math.sin(a) * b.uy) > .7, lad: c[3] === 'riva' && lads.some(l => Math.hypot(l[0] - x, l[1] - y) < 1.5) };
   });
   const mouth = o => roads.some(r => r.p.some((_, i) => { if (!i) return false; const e = rel(r.p, i, o.x, o.y); return Math.abs(e.ux * o.ux + e.uy * o.uy) < .85 && e.d < r.w / 2 + 1.5; }));
-  const moving = o => W.lanes.kn.some((_, i) => { if (!i) return false; const e = rel(W.lanes.kn, i, o.x, o.y); return Math.abs(Math.abs(e.lat) - e.d) < .3 && [-1.6, 4.8].some(k => Math.abs(e.lat - k) < 1.9); });
+  const kn = W.lanes?.kn || [];
+  const moving = o => kn.some((_, i) => { if (!i) return false; const e = rel(kn, i, o.x, o.y); return Math.abs(Math.abs(e.lat) - e.d) < .3 && [-1.6, 4.8].some(k => Math.abs(e.lat - k) < 1.9); });
   const keep = info.filter(o => o.lad), kerb = keep.slice(), bays = [];
   for (const o of info) {
     if (o.lad) continue; const half = o.w / 2;

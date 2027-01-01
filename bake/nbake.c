@@ -48,7 +48,7 @@ static void*work(void*_){ float*D=malloc(RAYS*12); for(int i=0;i<RAYS;i++){float
       float w=12.566371f/RAYS; SK2[o*4]=S0*w*.25f; for(int c=0;c<3;c++)SK2[o*4+1+c]=S[c]*w*.5f,BO2[o*4+c]=B[c]*w*.25f; BO2[o*4+3]=Bl>1e-9?2*By/Bl:0; }
     else for(int i=0;i<rowsN;i++){ float x=-340+(i+.5f)*1160/rowsN,n=-340+(j+.5f)*1160/rowsN; if(OK[j*rowsN+i]==0){GM[j*rowsN+i]=-1;continue;} V p=v(x,terr(x,n)+.19f,-n); double E=0; float a=rf(&s)*6.28f; int M=RAYS; for(int q=0;q<M;q++){ float u=(q+rf(&s))/M,r=sqrtf(u),f=a+q*2.39996323f; V d=v(r*cosf(f),sqrtf(1-u),r*sinf(f)); struct RTCRay R __attribute__((aligned(16))); if(occl(p,d,300))continue; float th; float T=expf(-crowns(p,d,300,1e9f,&th)); V L=sky(d); E+=T*(L.x*.3f+L.y*.59f+L.z*.11f); } GM[j*rowsN+i]=E*3.14159265f/M; } }
   return 0;}
-static void run(){ next=0; pthread_t t[2]; for(int i=0;i<2;i++)pthread_create(t+i,0,work,0); for(int i=0;i<2;i++)pthread_join(t[i],0); }
+static void run(){ next=0; pthread_t t[4]; for(int i=0;i<4;i++)pthread_create(t+i,0,work,0); for(int i=0;i<4;i++)pthread_join(t[i],0); }
 static void*rd(const char*f,long*n){FILE*h=fopen(f,"rb");if(!h){perror(f);exit(1);}fseek(h,0,2);*n=ftell(h);rewind(h);void*p=malloc(*n);if(fread(p,1,*n,h)!=*n)exit(2);fclose(h);return p;}
 static void wr(const char*f,void*p,long n){FILE*h=fopen(f,"wb");fwrite(p,1,n,h);fclose(h);}
 int main(int c,char**a){ RAYS=atoi(a[1]); int it=atoi(a[2]),gn=atoi(a[3]),gr=atoi(a[4]); long n; float*t=rd("tris.bin",&n); NT=n/48; TH=rd("terr.f32",&n); GA=rd("galbn.f32",&n); GN=sqrt(n/12); ENV=rd("env.f32",&n); EW=1024;EH=512; TC=rd("treesn.f32",&n); NTR=n/28; float*sk=rd("skan.f32",&n); memcpy(SKA,sk,40); LP=rd("lamps.f32",&n); NL=n/32; SUN=v(cosf(.868f)*cosf(.227f),sinf(.227f),sinf(.868f)*cosf(.227f));
