@@ -33,8 +33,13 @@ import { buildGrit, puddleMap, CLOD, DROP, MIST, BLADE } from './grit.js';
 import { WU, setStreaks, loadWinter, farSnow, buildBlanket, buildTracks, buildHalos, buildFlakes, buildGarlands, buildCarLights, buildStreaks, buildPosts, nightEnv, SKY } from './winter.js';
 import { roadGap, openStreets, offRoad } from './clear.js';
 import { SunShadow, SH, MOVES, STILL } from './shadow.js';
-import { DISTRICT, districtUrl } from './districts.js';
+import { DISTRICT, DISTRICTS, districtUrl } from './districts.js';
 import { airportMap, airportTerr, airportDeck, airportGarlands } from './airport.js';
+import { buildAngaraWater } from './water.js';
+import { gagarinaMap, gagarinaTerr, gagarinaDeck, gagarinaGarlands } from './gagarina.js';
+import { kirovMap, kirovTerr, kirovDeck, kirovGarlands } from './kirov.js';
+import { StreamManager, readSeamState } from './stream.js';
+import { whenPbrReady } from './pbr.js';
 
 const $ = i => document.getElementById(i), qs = new URLSearchParams(location.search), TEST = window.__TEST || qs.has('test');
 const isKL = DISTRICT.id === 'libknekhta', DATA_DIR = DISTRICT.dataDir;
@@ -58,7 +63,8 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); G.run = f
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .12, 1400); scene.fog = new T.FogExp2(0x8899aa, WINTER ? .0027 : .00190);
 let nDone = 0; const nAll = GROUND_TEX.length * 2 + CITY_TEX.length * 2 + 22, tick = () => { nDone++; const p = Math.min(1, nDone / nAll); $('bar').style.width = p * 100 + '%'; };
 const say = s => { $('loadmsg').textContent = s; }, rest = () => new Promise(r => setTimeout(r));
-const tl = new T.TextureLoader(), tx = async (u, srgb, rep, an = 4) => { const t = await tl.loadAsync(u); if (srgb) t.colorSpace = T.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = an; tick(); return t; };
+const fetchR = async (u, n = 2) => { for (let i = 0; ; i++) try { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status} ${u}`); return r; } catch (e) { if (i >= n) throw e; await new Promise(s => setTimeout(s, 220 * (i + 1))); } };
+const tl = new T.TextureLoader(), tx = async (u, srgb, rep, an = 4) => { let t; for (let i = 0; ; i++) try { t = await tl.loadAsync(u); break; } catch (e) { if (i >= 2) throw e; await new Promise(s => setTimeout(s, 220 * (i + 1))); } if (srgb) t.colorSpace = T.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = an; tick(); return t; };
 const data = t => { t.colorSpace = T.NoColorSpace; t.flipY = false; t.needsUpdate = true; return t; };
 
 const G = { ready: false, run: false, t: 0, clock: WINTER ? 18 * 60 + 5 : 8 * 60 + 5, cash: 0, hp: 100, papers: 12, step: 0, done: false, msg: '' };
@@ -68,12 +74,18 @@ window.G = G; window.S = S;
 
 async function boot() {
   say('Unrolling the map of the district');
-  const [W, hb, env, noise, m1, m2, sky, ...roadT] = await Promise.all([Promise.all([fetch(`${DATA_DIR}world.json`).then(r => r.json()), ...['lawn', 'lot'].map(k => fetch(`${DATA_DIR}${k}.bin`).then(r => r.arrayBuffer()))]).then(([w, ...B]) => { ['lawn', 'lot'].forEach((name, q) => { const b = B[q], [n, m] = w[name], xy = new Int16Array(b, 0, n * 2), i = new Uint16Array(b, n * 4, m), z = new Uint8Array(b, n * 4 + m * 2, n), v = new Float32Array(n * 3); for (let k = 0; k < n; k++) { v[k * 3] = xy[k * 2] / 39; v[k * 3 + 1] = xy[k * 2 + 1] / 39; v[k * 3 + 2] = z[k] / 1000; } w[name] = { v, i }; }); return w; }), fetch(`${DATA_DIR}height.bin`).then(r => r.arrayBuffer()), new RGBELoader().loadAsync(lightT + 'env.hdr'), tx('tex/noise.webp', 0, 1, 1), tx(`${DATA_DIR}m1.webp`, 0, 0, 1), tx(`${DATA_DIR}m2.webp`, 0, 0, 1), tx('tex/sky.jpg', 0, 0, 1), ...['tex/road_a', 'tex/road_b', 'tex/wall_w'].map(k => tx(k.replace('tex/', lightT) + '.jpg', 0, 1, 1))]);
+  const [W, hb, env, noise, m1, m2, sky, ...roadT] = await Promise.all([Promise.all([fetchR(`${DATA_DIR}world.json`).then(r => r.json()), ...['lawn', 'lot'].map(k => fetchR(`${DATA_DIR}${k}.bin`).then(r => r.arrayBuffer()))]).then(([w, ...B]) => { ['lawn', 'lot'].forEach((name, q) => { const b = B[q], [n, m] = w[name], xy = new Int16Array(b, 0, n * 2), i = new Uint16Array(b, n * 4, m), z = new Uint8Array(b, n * 4 + m * 2, n), v = new Float32Array(n * 3); for (let k = 0; k < n; k++) { v[k * 3] = xy[k * 2] / 39; v[k * 3 + 1] = xy[k * 2 + 1] / 39; v[k * 3 + 2] = z[k] / 1000; } w[name] = { v, i }; }); return w; }), fetchR(`${DATA_DIR}height.bin`).then(r => r.arrayBuffer()), new RGBELoader().loadAsync(lightT + 'env.hdr'), tx('tex/noise.webp', 0, 1, 1), tx(`${DATA_DIR}m1.webp`, 0, 0, 1), tx(`${DATA_DIR}m2.webp`, 0, 0, 1), tx('tex/sky.jpg', 0, 0, 1), ...['tex/road_a', 'tex/road_b', 'tex/wall_w'].map(k => tx(k.replace('tex/', lightT) + '.jpg', 0, 1, 1))]);
   for (const t of [m1, m2]) { data(t); t.minFilter = T.LinearFilter; t.generateMipmaps = false; } data(noise); roadT.forEach(data); U.wall.value = roadT[2]; U.noise.value = noise;
   roadGap(W);
   if (isKL) { school2006(W); northMap(W); eastMap(W); eastFar(W); crossMap(W); westMap(W); W.cars = clearWay(W).filter(c => !W.onMid(c[0], c[1])); makeRoom(W); openStreets(W); squaresMap(W); }
-  else { airportMap(W); openStreets(W); }
-  const terr = new Terrain(hb); if (isKL) { tankTerr(terr); squaresTerr(terr); } else airportTerr(terr, W);
+  else if (DISTRICT.id === 'airport') { airportMap(W); openStreets(W); }
+  else if (DISTRICT.id === 'gagarina') { gagarinaMap(W); openStreets(W); }
+  else if (DISTRICT.id === 'kirov') { kirovMap(W); openStreets(W); }
+  const terr = new Terrain(hb);
+  if (isKL) { tankTerr(terr); squaresTerr(terr); }
+  else if (DISTRICT.id === 'airport') airportTerr(terr, W);
+  else if (DISTRICT.id === 'gagarina') gagarinaTerr(terr, W);
+  else if (DISTRICT.id === 'kirov') kirovTerr(terr, W);
   env.mapping = T.EquirectangularReflectionMapping; scene.environment = WINTER ? nightEnv() : env; scene.environmentIntensity = WINTER ? 1 : 3.6;
   const WI = WINTER ? await loadWinter(terr, (u, a, b, c, own) => tx(own ? lightT + u : u, a, b, c), gl, renderer, lightT, touch && !strong ? 512 : 1024, DATA_DIR) : null;
   say('Laying asphalt and brick'); await loadBake(terr, DATA_DIR);
@@ -82,11 +94,14 @@ async function boot() {
 
   buildLift(terr, W.pave, W.lawn, W.lot);
   if (isKL) { shopDeck(terr); tankDeck(terr); crossDeck(terr); squaresDeck(terr); for (const t of W.trees) if (t[2] === 10) [t[0], t[1]] = leafy(t[0], t[1]); W.trees.push(...shopGreen(terr)); if (WINTER) W.trees.push([17.5, 90.5, 7, .62]); }
-  else airportDeck(terr, W);
+  else if (DISTRICT.id === 'airport') airportDeck(terr, W);
+  else if (DISTRICT.id === 'gagarina') gagarinaDeck(terr, W);
+  else if (DISTRICT.id === 'kirov') kirovDeck(terr, W);
   const M = [m1, m2], ground = buildGround(terr, M, gA, Q, isKL ? W.fences.find(f => f.k === 'mural')?.p : null, W.pave, W.lawn, W.lot, roadT, { district: DISTRICT.id }); scene.add(ground); const marks = buildMarkings(terr, W.marks, M, roadT); scene.add(marks); if (WINTER && qname !== 'high') setStreaks(strong ? 6 : 4, strong ? 7 : 4); if (WINTER) Object.assign(WU, { uRA: { value: roadT[0] } }); const blanket = WINTER ? buildBlanket(terr, Q) : null; if (WINTER) { const f = farSnow(); ground.traverse(m => { if (m.isMesh) m.material = f; }); marks.visible = false; scene.add(blanket); }
+  const water = W.water?.length ? buildAngaraWater(W, terr, scene) : null; if (water) scene.add(water.group);
   const lc = document.createElement('canvas'); lc.width = lc.height = 64; { const x = lc.getContext('2d'); x.translate(32, 32); x.fillStyle = '#d6a63a'; x.beginPath(); for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, r = 27 * (.55 + .45 * Math.abs(Math.cos(a * 2.5)) * (1 - .15 * Math.sin(a * 13))); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.fill(); x.strokeStyle = '#8a5f20'; x.lineWidth = 2; for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(0, 8); x.lineTo(Math.cos(i * 1.257) * 22, Math.sin(i * 1.257) * 22); x.stroke(); } } const lt = new T.CanvasTexture(lc); lt.colorSpace = T.SRGBColorSpace;
   const scat = buildScatter(terr, M, Q, lt); scene.add(scat.group);
-  say(isKL ? 'Building the houses' : 'Building the terminals'); await new Promise(r => setTimeout(r, 0));
+  say(isKL ? 'Building the houses' : DISTRICT.id === 'gagarina' ? 'Building Gagarina Boulevard & Angara' : DISTRICT.id === 'kirov' ? 'Building Kirov Square & Embankment' : 'Building the terminals'); await new Promise(r => setTimeout(r, 0));
   const city = buildCity(W, terr, cA, Q, scene, DISTRICT); scene.add(city.group); const signs = buildSigns(W, terr, city.signals, DISTRICT); scene.add(signs.group); G.lant = []; if (WINTER) city.group.traverse(m => { const t = m.material; if (t?.map?.isCanvasTexture && (!t.emissiveMap || t.emissiveMap === t.map && t.emissiveIntensity < .3)) { t.emissiveMap = t.map; t.emissive = new T.Color(0xffffff); t.emissiveIntensity = .30; } if (m.name === 'lanterns') { t.emissive = new T.Color(1, .10, .03); t.emissiveIntensity = .9; const M = new T.Matrix4(); for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); G.lant.push([M.elements[12], M.elements[13], M.elements[14], .30, 4]); } } });
   W.trees = W.trees.filter(t => W.gap(t[0], t[1]) > (t[2] === 3 || t[2] === 9 ? .1 : .35)); for (const o of [city.corner, city.yards]) { const L = offRoad(W, o.solids || []); if (o.solids) { o.solids.length = 0; o.solids.push(...L); } }
   say('Growing birches and maples'); await new Promise(r => setTimeout(r, 0));
@@ -118,7 +133,21 @@ async function boot() {
 
   // ---- solid grid, half-metre cells
   const bushes = [], GN = 2320, gc = new OffscreenCanvas(GN, GN), gx = gc.getContext('2d', { willReadFrequently: true }), P = (x, y) => [(x + 340) * 2, (y + 340) * 2]; gx.fillStyle = '#000'; gx.fillRect(0, 0, GN, GN); const poly = p => { gx.beginPath(); p.forEach((q, i) => { const [a, b] = P(...q); i ? gx.lineTo(a, b) : gx.moveTo(a, b); }); };
-  gx.fillStyle = gx.strokeStyle = '#ff0000'; for (const b of W.bld) { poly(b.p); gx.closePath(); gx.fill(); } gx.lineWidth = 1.1; for (const f of W.fences) { poly(f.p); gx.stroke(); } for (const [x, y, k, s] of W.trees) { if (k === 3 || k === 9) { bushes.push({ x, y, r: k === 3 ? 1.5 * s : 1.1 * s, in: 0 }); continue; } const [a, b] = P(x, y); gx.beginPath(); gx.arc(a, b, .75, 0, 7); gx.fill(); } for (const r of W.poles) for (const [x, y] of r) { const [a, b] = P(x, y); gx.beginPath(); gx.arc(a, b, .7, 0, 7); gx.fill(); }
+  gx.fillStyle = gx.strokeStyle = '#ff0000'; for (const b of W.bld) { poly(b.p); gx.closePath(); gx.fill(); }
+  if (W.water?.length) {
+    for (const w of W.water) {
+      if (!w.p?.length) continue;
+      gx.beginPath();
+      w.p.forEach((q, i) => { const [a, b] = P(...q); i ? gx.lineTo(a, b) : gx.moveTo(a, b); });
+      gx.closePath();
+      for (const h of w.holes || []) {
+        h.forEach((q, i) => { const [a, b] = P(...q); i ? gx.lineTo(a, b) : gx.moveTo(a, b); });
+        gx.closePath();
+      }
+      gx.fill('evenodd');
+    }
+  }
+  gx.lineWidth = 1.1; for (const f of W.fences) { poly(f.p); gx.stroke(); } for (const [x, y, k, s] of W.trees) { if (k === 3 || k === 9) { bushes.push({ x, y, r: k === 3 ? 1.5 * s : 1.1 * s, in: 0 }); continue; } const [a, b] = P(x, y); gx.beginPath(); gx.arc(a, b, .75, 0, 7); gx.fill(); } for (const r of W.poles) for (const [x, y] of r) { const [a, b] = P(x, y); gx.beginPath(); gx.arc(a, b, .7, 0, 7); gx.fill(); }
   gx.lineWidth = .9; for (const p of [...lads.solids, ...(city.corner.solids || []), ...(city.yards.solids || []), ...life.solids]) { poly(p); if (p.length > 3) { gx.closePath(); gx.fill(); } gx.stroke(); }
   for (const [x, y, a, k] of W.cars) { const l = halfLen(k) * 1.86; gx.save(); gx.translate(...P(x, y)); gx.rotate(a); gx.fillRect(-l, -1.72, l * 2, 3.44); gx.restore(); }
   const gd = gx.getImageData(0, 0, GN, GN).data, solid = (x, y) => { const i = (x + 340) * 2 | 0, j = (y + 340) * 2 | 0; return i < 2 || j < 2 || i >= GN - 2 || j >= GN - 2 ? 2 : gd[(j * GN + i) * 4] > 110 ? 1 : 0; };
@@ -197,7 +226,7 @@ async function boot() {
   const sound = new Sound(); trams.sound = sound; sound.keep = Q.alt ? 3 : 5; life.bark = (v, k) => sound.bark(v, k); const hud = new Hud(W, terr, DISTRICT);
   let story = null;
   const cur = () => story?.target() || main(), main = () => isKL ? (G.step < route.length ? route[G.step] : G.done ? null : SCHOOL) : null;
-  function next() { if (!isKL) { mk.visible = false; hud.task('Free roam · Irkutsk Airport (IKT)'); return; } const c = cur(); if (c) { mk.visible = !!c.p; if (c.p) setM(mk, c.p); mk.scale.set(c.school ? 1.8 : 1, 1, c.school ? 1.8 : 1); hud.task(c.side ? c.n : c.school ? `Get to ${c.n} before ${WINTER ? '19:00' : '09:00'}` : `Empties for the lads, ${c.n}`); } else mk.visible = false; }
+  function next() { if (!isKL) { mk.visible = false; hud.task(`Free roam · ${DISTRICT.name}`); return; } const c = cur(); if (c) { mk.visible = !!c.p; if (c.p) setM(mk, c.p); mk.scale.set(c.school ? 1.8 : 1, 1, c.school ? 1.8 : 1); hud.task(c.side ? c.n : c.school ? `Get to ${c.n} before ${WINTER ? '19:00' : '09:00'}` : `Empties for the lads, ${c.n}`); } else mk.visible = false; }
   const HEY = ['Э, малой! Бутылки есть?', 'Малой, подъезжай! Тара есть?', 'Слышь, пацан, пустые не выкидывай!'], THX = ['От души, малой!', 'Красава!', 'Ровно кинул!', 'Вот это по-нашему!', 'Уважуха, пацан!', 'Чётко!'];
   const toss3 = { o: new T.Vector3(), v: new T.Vector3(), D: 1 }, aimT = { g: null, k: '', cur: false, d: 0, foot: new T.Vector3(), at: new T.Vector3() }, REACH = 27;
   const clear = (x, y) => { const n = Math.ceil(Math.hypot(x - S.x, y - S.y) / 1.2); let h = 0; for (let i = 1; i < n; i++) if (buildingAt(S.x + (x - S.x) * i / n, S.y + (y - S.y) * i / n) && ++h > 2) return false; return true; };
@@ -339,7 +368,7 @@ async function boot() {
   function movers() { const nv = V === VEH.niva; mover(0, G.run || TEST ? hero : null, hero.root.matrixWorld, nv ? nC : hC, nv ? nE : hE); const L = live.filter(c => Math.hypot(c.x - cam.position.x, c.y + cam.position.z) < 45).sort((a, b) => Math.hypot(a.x - cam.position.x, a.y + cam.position.z) - Math.hypot(b.x - cam.position.x, b.y + cam.position.z)); if (L[0] && L[0] === bm[2].k || L[1] && L[1] === bm[1].k) L.reverse(); for (let i = 0; i < 2; i++) { const c = L[i]; if (!c) { mover(i + 1, null); continue; } Em.set(c.r || 0, c.a, c.p || 0); Mm.compose(Pm.set(c.x, c.h, -c.y), Qm.setFromEuler(Em), One); cE.set(c.hl + .15, c.tram ? 1.75 : .81, c.tram ? 1.4 : 1); cC.y = c.tram ? 1.6 : .85; mover(i + 1, c, Mm, cC, cE); } }
   const wtr = WINTER ? (() => {                          // ---- everything the cold evening adds
     const lift0 = terr.lift; terr.lift = (x, y) => lift0(x, y) + WI.depth(x, y) * .30;
-    const tr = buildTracks(renderer, WI.H), halo = buildHalos(WI.L, terr, G.lant), flakes = buildFlakes(Q.half ? 5000 : 12000), cl = buildCarLights(cars.types, terr), stk = buildStreaks(WI.L, terr), gar = buildGarlands(terr, isKL ? [{ tree: [17.5, 90.5, 8.6, 2.5] }, { line: [[-23, 88, terr.at(-23, 88) + 8.2], [18, 101, terr.at(18, 101) + 8.2], 1.3, 60] }] : airportGarlands(terr));
+    const tr = buildTracks(renderer, WI.H), halo = buildHalos(WI.L, terr, G.lant), flakes = buildFlakes(Q.half ? 5000 : 12000), cl = buildCarLights(cars.types, terr), stk = buildStreaks(WI.L, terr), gar = buildGarlands(terr, isKL ? [{ tree: [17.5, 90.5, 8.6, 2.5] }, { line: [[-23, 88, terr.at(-23, 88) + 8.2], [18, 101, terr.at(18, 101) + 8.2], 1.3, 60] }] : DISTRICT.id === 'airport' ? airportGarlands(terr) : DISTRICT.id === 'gagarina' ? gagarinaGarlands(terr) : kirovGarlands(terr));
     scene.add(halo, flakes, cl, gar, buildPosts(terr, WI.H)); pigs.forEach((p, i) => { if (i < 9) { p.g.visible = false; p.f = 9; } }); air.visible = false; hideR.splice(hideR.indexOf(air), 1); for (const o of [jawa.root, niva.root, mob.group, lads.group]) o.traverse(m => { for (const t of m.material ? [].concat(m.material) : []) { t.defines = { ...t.defines, NOSNOW: '' }; t.needsUpdate = true; } }); return { stk, tr, halo, flakes, cl, gar, last: null, w: [[0, 0], [0, 0], [0, 0], [0, 0]], step: new Map() }; })() : null;
   const hp = new T.Vector3();
   // the eye opens in a dark yard and closes under the lamps of the main street
@@ -368,10 +397,12 @@ async function boot() {
     { let sh = 0; const x = cam.position.x, y = -cam.position.z, l = Math.hypot(SUN.x, SUN.z), ux = SUN.x / l, uy = -SUN.z / l; for (let q = 3; q < 42; q += 3) if (buildingAt(x + ux * q, y + uy * q)) { sh = 1 - Math.max(0, q - 24) / 24; break; } const f = Math.max(0, cam.getWorldDirection(new T.Vector3()).dot(SUN)), e = 1.24 * (1 + .34 * sh) * (1 - .10 * f * (1 - sh)); eye += (e - eye) * (TEST ? 1 : Math.min(1, dt * 1.6)); post.fin.uniforms.ex.value = WINTER ? dusk(dt) : eye; }
     const cy = Math.cos(C.yaw), sy = Math.sin(C.yaw); if ((!WINTER || (window.__MIR ?? wref)) && mEvery && (fr % (WINTER ? 3 : mEvery) === 0 || TEST || !U.reflOn.value)) mirror(terr.on(S.x + cy * 5, S.y + sy * 5) + .01); tailP.set(V === VEH.niva ? .6 : 0, V === VEH.niva ? .75 : .62, V === VEH.niva ? -1.95 : -1.15).applyMatrix4(hero.root.matrixWorld); grit.flush(H0 / (2 * Math.tan(cam.fov * Math.PI / 360)), tailP, WINTER ? .30 : 0); U.fr.value = (U.fr.value + 1) % 64; movers(); FINE.sharp = window.__NOFINE ? 99 : H0 / 1040; post.render(scene, cam, G.t, G.noblur ? 0 : Math.max(0, Math.min(1, (Math.abs(S.v) - 5) / 9)), S.hurt); S.hurt = Math.max(0, S.hurt - dt * 1.3); S.shake *= Math.exp(-dt * 7);
   }
+  const stream = new StreamManager({ DISTRICT, DISTRICTS, scene, terr, city, WINTER, TEST });
   function frame(now) {
     requestAnimationFrame(frame); const raw = now - last; let dt = Math.max(0, Math.min(.05, raw / 1000)); last = now; ft += ((dt * 1000) - ft) * .04; { const f = cine.f, sl = G.run && f && f.who && (f.gone ? f.hold > .35 : f.t > f.D - .34) ? .5 : 1; slow += (sl - slow) * Math.min(1, dt * 12); dt *= slow; }
-    if (G.run) { G.t += dt; const n = Math.ceil(dt / .017); for (let i = 0; i < n; i++) physics(dt / n); traffic(dt); people.update(dt, S, G, phase(), hud); city.yards.update(dt, S); life.update(dt, S, cam.position, solid); lads.update(dt, S, cam); story.update(dt); G.marks = story.marks(); rules(dt); pose(dt); camera(dt); effects(dt); sound.engine(Math.abs(S.v), S.gas, S.sf === 'soft'); sound.cars(live, S, C.yaw, dt, n => { if (G.t - (G.radio || -9) > 8) { G.radio = G.t; hud.toast(`♪ «${n}»`); } }); hud.draw(S, G, cur(), SHOP, SCHOOL, PARK, live); hud.hint(story.left, S, !!story.quest || story.open); }
-    else { camT += dt; G.t += dt; people.update(dt, S, G, phase()); city.yards.update(dt, S); life.update(dt, S, cam.position, solid); lads.update(dt, S, cam); pose(dt); effects(dt); const a = Math.sin(camT * .09) * .5; if (isKL) { cam.position.set(-1.35 + a * .3, terr.at(-1, -20) + 1.62, 20.3 - a * .6); cam.lookAt(-17, terr.at(-17, -17) + (cam.aspect < 1 ? 1.2 : 1.9), 17.4 - a); } else { const tc = DISTRICT.titleCam; cam.position.set(tc.pos[0] + a * 6, terr.at(tc.pos[0], -tc.pos[2]) + tc.pos[1], tc.pos[2] + a * 3); cam.lookAt(tc.look[0], terr.at(tc.look[0], -tc.look[2]) + tc.look[1], tc.look[2]); } cam.updateMatrixWorld(); C.yaw = S.h; }
+    if (G.run) { G.t += dt; const n = Math.ceil(dt / .017); for (let i = 0; i < n; i++) physics(dt / n); traffic(dt); people.update(dt, S, G, phase(), hud); city.yards.update(dt, S); life.update(dt, S, cam.position, solid); lads.update(dt, S, cam); water?.update(dt, G.t); story.update(dt); G.marks = story.marks(); rules(dt); pose(dt); camera(dt); effects(dt); sound.engine(Math.abs(S.v), S.gas, S.sf === 'soft'); sound.cars(live, S, C.yaw, dt, n => { if (G.t - (G.radio || -9) > 8) { G.radio = G.t; hud.toast(`♪ «${n}»`); } }); hud.draw(S, G, cur(), SHOP, SCHOOL, PARK, live); hud.hint(story.left, S, !!story.quest || story.open); }
+    else { camT += dt; G.t += dt; people.update(dt, S, G, phase()); city.yards.update(dt, S); life.update(dt, S, cam.position, solid); lads.update(dt, S, cam); water?.update(dt, G.t); pose(dt); effects(dt); const a = Math.sin(camT * .09) * .5; if (isKL) { cam.position.set(-1.35 + a * .3, terr.at(-1, -20) + 1.62, 20.3 - a * .6); cam.lookAt(-17, terr.at(-17, -17) + (cam.aspect < 1 ? 1.2 : 1.9), 17.4 - a); } else { const tc = DISTRICT.titleCam; cam.position.set(tc.pos[0] + a * 6, terr.at(tc.pos[0], -tc.pos[2]) + tc.pos[1], tc.pos[2] + a * 3); cam.lookAt(tc.look[0], terr.at(tc.look[0], -tc.look[2]) + tc.look[1], tc.look[2]); } cam.updateMatrixWorld(); C.yaw = S.h; }
+    stream.update(cam.position, S, G, dt);
     draw(dt); if (fr % 20 === 0) { const e = $('fps'); if (e) e.textContent = `${Math.round(1000 / ft)} fps · ${W0}×${H0} → ${canvas.width}×${canvas.height}${lv ? ' · saving ' + lv : ''}${WINTER ? ' · road mirror ' + (wref && mEvery ? 'on' : 'off') : ''} · ${qname}`; } if (fr > 40) govern(raw);
   }
   function pause() { if (!G.ready) return; G.run = !G.run; $('title').hidden = G.run; document.body.classList.toggle('play', G.run); $('go').textContent = 'Keep riding'; if (!G.run) sound.stop(); else { sound.start(); camera(0, 1); } }
@@ -380,13 +411,15 @@ async function boot() {
   $('go').addEventListener('click', () => { if (!G.run) pause(); canvas.focus(); }); $('t-pause')?.addEventListener('click', pause);
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.run) pause(); });
   if (!TEST) for (const o of [city.group, ground, marks, cars.group, jawa.root, niva.root, trees.group, lads.group, life.group]) release(o);
-  const travelPortal = () => { if (DISTRICT.portal && Math.hypot(DISTRICT.portal.x - S.x, DISTRICT.portal.y - S.y) < 10) { location.href = districtUrl(DISTRICT.portal.to, WINTER ? 'winter' : 'autumn'); return true; } return false; };
+  const travelPortal = () => { if (DISTRICT.portal && Math.hypot(DISTRICT.portal.x - S.x, DISTRICT.portal.y - S.y) < 10) { stream.triggerSeam(DISTRICT.portal.to, S, G); return true; } return false; };
   story = isKL ? buildStory({ W, terr, crowd: mob, people, lads, scene, S, G, sound, hud, cam, touch, solid, surf, life, cars, live, hero: () => hero, hooks: { goal: next, mine: k => main()?.k === k }, places: { home: [-15, -36], gran: [-9, -27, [-15, -36]], gran2: [-20, 40, [-14, 44]], shop: SHOP.p, cat: [-8, -129], scrap: [-101, -24, [-94, -28]], junk: [[-79, -34], [-29, 63], [118, -165], [-66, -47], [-9, -136]], race: [22, 100, [12, 94]], raceTime: 60, tank: [378, 224], friend: [-67.4, 688.9, [-64.5, 692.0]], sack: [-97, -29], dead: [-42.8, -30.6, [-41.6, -32.8]], nose: [-39.6, -32.8], side: [-28, 14, [-24, 10]] } }) : { update() {}, talk: travelPortal, answer() {}, marks: () => [], target: () => null, smash() {}, heat() {}, left: () => [], quest: null, open: false };
   if (isKL) { const origTalk = story.talk.bind(story); story.talk = () => { if (!travelPortal()) origTalk(); }; }
-  next(); G.papers = 12; { ride(window.PICK || 'jawa'); } pose(.016); camera(0, 1); $('loading').hidden = true; $('go').hidden = false; $('go').disabled = false; G.ready = true; document.body.classList.add('ready'); if (TEST) document.body.classList.add('gone');
+  const seam = readSeamState();
+  next(); G.papers = seam?.papers ?? 12; if (seam) { G.cash = seam.cash ?? 0; G.hp = seam.hp ?? 100; G.clock = seam.clock ?? G.clock; const ent = DISTRICT.seamEntry?.[seam.from]; if (ent) { [S.x, S.y, S.h] = ent; S.td = S.h; } S.v = seam.v ?? 0; } { ride(seam?.veh || window.PICK || 'jawa'); } pose(.016); camera(0, 1); $('loading').hidden = true; $('go').hidden = false; $('go').disabled = false; G.ready = true; document.body.classList.add('ready'); if (TEST) document.body.classList.add('gone');
+  if (seam && !TEST) { const sf = $('seamfade'); if (sf) { sf.classList.add('on'); setTimeout(() => sf.classList.remove('on'), 60); } document.body.classList.add('gone'); G.run = true; $('title').hidden = true; document.body.classList.add('play'); sound.start(); hud.toast(`→ ${DISTRICT.name}`); }
   const setCam = (x, y, z, yaw, pitch = 0, hideHero = true) => { hero.root.visible = !hideHero; cam.position.set(x, z, -y); const cp = Math.cos(pitch), sp = Math.sin(pitch); cam.lookAt(x + Math.cos(yaw) * cp * 30, z + sp * 30, -(y + Math.sin(yaw) * cp * 30)); cam.fov = cam.aspect < 1 ? 74 : 58; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); C.yaw = yaw; skyM.position.copy(cam.position); skyM.updateMatrixWorld(); };
-  window.game = { DISTRICT, setCam, trams, grit, get pud() { return pud; }, wheels, mk, wd: wdraw, story, sound, live, ridey: (x, y) => terr.on(x, y), ride, VEH, niva, tv, aim, step2: step, LAD, get hero() { return hero; }, get V() { return V; }, cine, air, mob, lads, G, S, scene, cam, life, renderer, draw, pose, camera, physics, traffic, effects, rules, hud, cur, SHOP, SCHOOL, PARK, live, terr, W, toss, trees, city, cars, sun, shN, post, next, route, solid, surf, trees, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) { G.t += dt; physics(dt); traffic(dt); people.update(dt, S, G, phase()); city.yards.update(dt, S); life.update(dt, S, cam.position, solid); lads.update(dt, S, cam); story.update(dt); G.marks = story.marks(); rules(dt); pose(dt); camera(dt); effects(dt); } }, people, hudDraw() { hud.n = 0; hud.draw(S, G, cur(), SHOP, SCHOOL, PARK, live); }, level, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, city: city.tris }) };
+  window.game = { DISTRICT, stream, water, setCam, trams, grit, get pud() { return pud; }, wheels, mk, wd: wdraw, story, sound, live, ridey: (x, y) => terr.on(x, y), ride, VEH, niva, tv, aim, step2: step, LAD, get hero() { return hero; }, get V() { return V; }, cine, air, mob, lads, G, S, scene, cam, life, renderer, draw, pose, camera, physics, traffic, effects, rules, hud, cur, SHOP, SCHOOL, PARK, live, terr, W, toss, trees, city, cars, sun, shN, post, next, route, solid, surf, trees, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) { G.t += dt; physics(dt); traffic(dt); people.update(dt, S, G, phase()); city.yards.update(dt, S); life.update(dt, S, cam.position, solid); lads.update(dt, S, cam); water?.update(dt, G.t); story.update(dt); G.marks = story.marks(); rules(dt); pose(dt); camera(dt); effects(dt); } }, people, hudDraw() { hud.n = 0; hud.draw(S, G, cur(), SHOP, SCHOOL, PARK, live); }, level, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, city: city.tris }) };
   if (!WINTER) try { pud = puddleMap(renderer, scene, ground, TEST || Q.half ? 1024 : 2048); } catch (e) { console.warn('puddles', e); }
-  if (!TEST) requestAnimationFrame(frame); else window.READY = 1;
+  if (!TEST) requestAnimationFrame(frame); else { await Promise.race([whenPbrReady(), new Promise(r => setTimeout(r, 8000))]); stream.update(cam.position, S, G, 2.0); window.READY = 1; }
 }
 boot().catch(e => { console.error(e); window.READY = window.LOADERR = 1; say('Something went wrong while loading: ' + e.message); });

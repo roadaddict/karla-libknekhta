@@ -4,6 +4,8 @@ import { buildCorner } from './corner.js';
 import { southMap } from './south.js';
 import { buildYards } from './yards.js';
 import { buildAirportCity, buildAirportSigns, AIRPORT_HAND } from './airport.js';
+import { buildGagarinaCity, buildGagarinaSigns, GAGARINA_HAND } from './gagarina.js';
+import { buildKirovCity, buildKirovSigns, KIROV_HAND } from './kirov.js';
 import { LITE, U, NOISE, SUN, WINTER } from './core.js';
 
 export const CITY_TEX = ['concrete_wall_006', 'concrete_wall_008', 'red_brick', 'brown_planks_05', 'weathered_plank_siding', 'corrugated_iron', 'rectangular_facade_tiles', 'concrete_tile_facade', 'brown_planks_03', 'plastered_wall_04', 'grey_plaster_02', 'worn_corrugated_iron', 'gravel_embedded_concrete', 'concrete_wall_007'];
@@ -298,7 +300,8 @@ export function buildCity(W, terr, arr, q, scene, district) {
     let side = -1; if (['panel4', 'brick4', 'panel9', 'tower', 'wood130', 'plaster', 'school', 'green'].includes(b.s)) { let bd = 1e9; const svL = W.lanes?.sv?.length > 1 ? [W.lanes.sv] : []; E.forEach((e, i) => { if (e.l > 12) { const d = dseg(e.m[0], e.m[1], RL) + (svL.length ? dseg(e.m[0], e.m[1], svL) * -.02 : 0); if (d < bd) { bd = d; side = i; } } }); }
     if (isKL && b.s === 'vadim') b.front = E.reduce((m, e, i) => e.m[0] < E[m].m[0] ? i : m, 0); if (isKL && b.id === '81154582') b.east = E.reduce((m, e, i) => (e.l > 20) > (E[m].l > 20) || e.l > 20 && e.m[0] > E[m].m[0] ? i : m, 0); if (isKL && b.id === '81154582') side = E.reduce((m, e, i) => (e.l > 20) > (E[m].l > 20) || e.l > 20 && e.m[0] < E[m].m[0] ? i : m, 0); if (isKL && b.id === '81154572') side = E.reduce((m, e, i) => (e.l > 20) > (E[m].l > 20) || e.l > 20 && e.m[1] > E[m].m[1] ? i : m, 0);
     if (b.side !== undefined) side = b.side;
-    if ((isKL ? HAND.has(b.id) : AIRPORT_HAND.has(b.id)) || b.hand === true) continue;                    // built by hand in its own module
+    const handSet = isKL ? HAND : district.id === 'airport' ? AIRPORT_HAND : district.id === 'gagarina' ? GAGARINA_HAND : district.id === 'kirov' ? KIROV_HAND : HAND;
+    if (handSet.has(b.id) || b.hand === true) continue;                    // built by hand in its own module
     E.forEach((e, i) => { if (e.l > .3 && !b.hand?.includes(i) && !(b.id === '416579141' && e.p[0] < 31 && e.n[0] < 31 && e.p[1] > 61.5 && e.n[1] > 61.5)) wall(C, b, S, R, e.p[0], e.p[1], e.n[0], e.n[1], Math.min(terr.at(...e.p), terr.at(...e.n)) - .8, ht, base, detail, i, i === side); });
     for (const h of b.ho || []) for (let i = 0; i < h.length; i++) { const n = h[(i + 1) % h.length]; quad(C.B, [n[0], hmin - .5, n[1]], [h[i][0], hmin - .5, h[i][1]], [h[i][0], ht, h[i][1]], [n[0], ht, n[1]], S.wall[0], lin(S.tint[0]), S.us); }
     roof(C, b, S, ht, R);
@@ -349,7 +352,7 @@ export function buildCity(W, terr, arr, q, scene, district) {
   if (isKL) for (const [x, y, a] of [[76.5, 4.5, -.33], [97, -56, 2.81]]) { const h = terr.at(x, y), B = chunk(x, y).B, c = Math.cos(a), s = Math.sin(a), P = (u, z, v = 0) => [x + c * u - s * v, h + z, y + s * u + c * v], w = lin('#c9cac6'); for (const u of [-2.6, 2.6]) { rod(B, P(u, -.1), P(u, 2.1), .05, L.CORR, w, 8); rod(B, P(u, 2.1), P(u, 0, -1.1), .03, L.CORR, w, 6); } rod(B, P(-2.6, 2.1), P(2.6, 2.1), .05, L.CORR, w, 8); }
 
   const ctx = { W, terr, B0: (x, y) => chunk(x, y).B, quad, box, rod, lin, L, F: { SEAM: F_SEAM, GLASS: F_GLASS, METAL: F_METAL, COURSE: F_COURSE, GRID: F_GRID }, sign, group, fit: (k, x, h, y, a, t, rr, sx, sy) => fit(chunk(x, y), k, x, h, y, a, t, rr, sx, sy), newBuf: () => new Buf(), mat, fmat };
-  const corner = isKL ? buildCorner(ctx) : buildAirportCity(ctx);
+  const corner = isKL ? buildCorner(ctx) : district.id === 'airport' ? buildAirportCity(ctx) : district.id === 'gagarina' ? buildGagarinaCity(ctx) : buildKirovCity(ctx);
   const yards = isKL ? buildYards(ctx) : { solids: [], rounds: [], update() {} };
   const signals = isKL ? [[-20.4, 114.8, -1.28, 4.4], [5.4, 117.6, -1.28, 4.2], [4.9, 99.6, 1.86, 3.6], [-4.0, 118.3, 2.85, 3.8], [5.6, 95.2, 3.45, 3.2]] : [];
   if (isKL) signals.forEach(([x, y, a, l], i) => signals[i] = [...corner.mast(x, y, a, l), a, x, y]);
@@ -381,6 +384,8 @@ export function buildCity(W, terr, arr, q, scene, district) {
 
 export function buildSigns(W, terr, signals = [], district) {
   if (district?.id === 'airport') return buildAirportSigns(W, terr, sign);
+  if (district?.id === 'gagarina') return buildGagarinaSigns(W, terr, sign);
+  if (district?.id === 'kirov') return buildKirovSigns(W, terr, sign);
   const G = new T.Group(), put = (tex, w, h, x, hh, y, a, em = 0, tr = true) => { const m = new T.MeshStandardMaterial({ map: tex, transparent: tr, roughness: .95, envMapIntensity: .45, emissive: em ? 0xffffff : 0, emissiveMap: em ? tex : null, emissiveIntensity: em, alphaTest: tr ? .05 : 0, side: T.DoubleSide }); const e = new T.Mesh(new T.PlaneGeometry(w, h), m); e.position.set(x, hh, -y); e.rotation.y = a; e.receiveShadow = true; G.add(e); return e; };
   const by = id => W.bld.find(b => b.id === id), wallAt = (b, tx, ty, off = .32) => { let best = null; b.p.forEach((p, i) => { const n = b.p[(i + 1) % b.p.length], l = Math.hypot(n[0] - p[0], n[1] - p[1]), t = Math.max(.5 / l, Math.min(1 - .5 / l, ((tx - p[0]) * (n[0] - p[0]) + (ty - p[1]) * (n[1] - p[1])) / l / l)), x = p[0] + (n[0] - p[0]) * t, y = p[1] + (n[1] - p[1]) * t, d = Math.hypot(tx - x, ty - y); if (!best || d < best.d) { const nx = (n[1] - p[1]) / l, ny = -(n[0] - p[0]) / l; best = { d, x: x + nx * off, y: y + ny * off, a: Math.atan2(nx, -ny), l }; } }); return best; };
   if (by('323738808')) { const b = by('323738808'), w = wallAt(b, 26, 40, .3); put(sign('АПТЕКА   СТОМАТОЛОГИЯ', { fg: '#dfe6ea', bg: '#23466b', w: 1024, h: 110, font: '700 68px Arial' }), 9.5, 1.02, w.x, b.base + 3.4, w.y, w.a, .25, false); }

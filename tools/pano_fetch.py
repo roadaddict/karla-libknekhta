@@ -157,36 +157,68 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--reproject-only", action="store_true")
     ap.add_argument("--az-offset", type=float, default=0.0)
-    ap.add_argument("--origin-left", action="store_true",
-                    help="Treat Origin[0] as left edge u=0 instead of center u=0.5")
+    ap.add_argument("--origin-left", action="store_true", default=True,
+                    help="Treat Origin[0] as left edge u=0 (calibrated default for Yandex)")
+    ap.add_argument("--center-origin", action="store_true",
+                    help="Override: treat Origin[0] as center u=0.5")
+    ap.add_argument("--district", default="airport", choices=["airport", "gagarina", "kirov"])
     ap.add_argument("--prefer-old", action="store_true")
     args = ap.parse_args()
+    if args.center_origin:
+        args.origin_left = False
     os.makedirs(args.out, exist_ok=True)
     eq_dir = os.path.join(args.out, "eq")
     os.makedirs(eq_dir, exist_ok=True)
 
-    # Viewpoint specs: id, label, query_lat, query_lon, target_lat, target_lon, pitch_deg
-    # Note: Yandex marker says "Иркутск международный терминал" at (52.273127, 104.355786)!
-    # Let's place viewpoints around both terminals & ul. Shiryamova.
-    specs = [
-        ("intl_front", "International Terminal (Airport Square)", 52.2734, 104.3563, 52.2730, 104.3558, 3.0),
-        ("domestic_front", "Domestic Terminal (Airport Square)", 52.2733, 104.3538, 52.2725, 104.3535, 3.0),
-        ("shiryamova_west", "ul. Shiryamova approaching Airport Square", 52.2736, 104.3510, 52.2730, 104.3545, 2.0),
-        ("shiryamova_east", "ul. Shiryamova east of terminals", 52.2736, 104.3585, 52.2731, 104.3555, 2.0),
-        ("arrivals_west", "Domestic Arrivals / west square", 52.2726, 104.3502, 52.2720, 104.3522, 2.5),
-        ("mozhayskogo", "ul. Shiryamova / Mozhayskogo junction", 52.2747, 104.3580, 52.2735, 104.3555, 2.0),
-    ]
+    global LAT0, LON0, COS_LAT
+    if args.district == "gagarina":
+        LAT0, LON0 = 52.27664, 104.27397
+        specs = [
+            ("alex3_monument", "Alexander III Monument & Embankment Steps", 52.27539, 104.27733, None, None, 255.0, 4.0, "alex3"),
+            ("moorish_museum", "Irkutsk Regional Museum (Moorish Castle)", 52.27539, 104.27733, None, None, 55.0, 4.0, "alex3"),
+            ("white_house", "White House (ISU Library, Gagarina 24)", 52.27640, 104.27683, None, None, 72.0, 4.0, "whitehouse"),
+            ("gagarina_promenade", "Gagarina Blvd Promenade & Angara River", 52.27640, 104.27683, None, None, 325.0, 1.5, "whitehouse"),
+            ("embank_mid_north", "Angara Granite Embankment (mid, looking north)", 52.27946, 104.27519, None, None, 322.0, 0.5, "embank_mid"),
+            ("embank_mid_south", "Angara Granite Embankment (mid, looking south)", 52.27946, 104.27519, None, None, 152.0, 0.5, "embank_mid"),
+            ("glazkovsky_bridge", "Glazkovsky Bridge & Angara River", 52.28234, 104.27236, None, None, 290.0, 1.5, "glazkovsky"),
+        ]
+    elif args.district == "kirov":
+        LAT0, LON0 = 52.28704, 104.27697
+        specs = [
+            ("kirov_serydom_sq", "Kirov Square Fountain & Sery Dom", 52.28789, 104.28083, None, None, 355.0, 3.0, "fountain"),
+            ("kirov_angara_hotel", "Angara Hotel (Kirov Square East)", 52.28789, 104.28083, None, None, 90.0, 3.0, "fountain"),
+            ("serydom_facade", "Sery Dom (Oblast Govt Palace)", 52.28886, 104.28063, None, None, 358.0, 4.0, "serydom"),
+            ("spasskaya_church", "Spasskaya Church", 52.29082, 104.28154, None, None, 350.0, 7.0, "spasskaya"),
+            ("polish_church", "Polish Roman Catholic Church", 52.29082, 104.28154, None, None, 65.0, 7.0, "spasskaya"),
+            ("lower_embank_east", "Lower Embankment & Epiphany Cathedral", 52.29251, 104.28188, None, None, 80.0, 2.5, "lower_embank"),
+            ("lower_embank_river", "Lower Embankment & Angara River", 52.29251, 104.28188, None, None, 295.0, 1.0, "lower_embank"),
+        ]
+    else:
+        LAT0, LON0 = 52.2725, 104.3530
+        specs = [
+            ("intl_front", "International Terminal (Airport Square)", 52.2734, 104.3563, 52.2730, 104.3558, None, 3.0, "intl_front"),
+            ("domestic_front", "Domestic Terminal (Airport Square)", 52.2733, 104.3538, 52.2725, 104.3535, None, 3.0, "domestic_front"),
+            ("shiryamova_west", "ul. Shiryamova approaching Airport Square", 52.2736, 104.3510, 52.2730, 104.3545, None, 2.0, "shiryamova_west"),
+            ("shiryamova_east", "ul. Shiryamova east of terminals", 52.2736, 104.3585, 52.2731, 104.3555, None, 2.0, "shiryamova_east"),
+            ("arrivals_west", "Domestic Arrivals / west square", 52.2726, 104.3502, 52.2720, 104.3522, None, 2.5, "arrivals_west"),
+            ("mozhayskogo", "ul. Shiryamova / Mozhayskogo junction", 52.2747, 104.3580, 52.2735, 104.3555, None, 2.0, "mozhayskogo"),
+        ]
+    COS_LAT = math.cos(math.radians(LAT0))
 
     views = []
     seen_oids = set()
     markers_seen = {}
-    for vid, label, qlat, qlon, tlat, tlon, pitch in specs:
-        eq_path = os.path.join(eq_dir, f"{vid}.jpg")
-        meta_path = os.path.join(eq_dir, f"{vid}.json")
+    eq_cache = {}
+    for vid, label, qlat, qlon, tlat, tlon, fixed_az, pitch, eq_key in specs:
+        eq_path = os.path.join(eq_dir, f"{eq_key}.jpg")
+        meta_path = os.path.join(eq_dir, f"{eq_key}.json")
 
-        if args.reproject_only and os.path.exists(eq_path) and os.path.exists(meta_path):
+        if eq_key in eq_cache:
+            meta, eq = eq_cache[eq_key]
+        elif (args.reproject_only or os.path.exists(eq_path)) and os.path.exists(eq_path) and os.path.exists(meta_path):
             meta = json.load(open(meta_path))
             eq = Image.open(eq_path).convert("RGB")
+            eq_cache[eq_key] = (meta, eq)
         else:
             print(f"[{vid}] querying ({qlat}, {qlon})...")
             try:
@@ -230,28 +262,36 @@ def main():
             eq.save(eq_path, quality=92)
             with open(meta_path, "w") as f:
                 json.dump(meta, f, ensure_ascii=False, indent=2)
+            eq_cache[eq_key] = (meta, eq)
 
         d = meta["data"]["Data"]
         ts_val = d.get("timestamp")
         yr = datetime.datetime.fromtimestamp(ts_val, datetime.UTC).strftime("%Y") if ts_val else "2020s"
         plon, plat = d["Point"]["coordinates"][:2]
         px, py = to_xy(plat, plon)
-        tx, ty = to_xy(tlat, tlon)
         origin_az, origin_top = extract_origin(meta)
+        if fixed_az is not None:
+            target_az = fixed_az % 360.0
+            tx = px + math.sin(math.radians(target_az)) * 40.0
+            ty = py + math.cos(math.radians(target_az)) * 40.0
+        else:
+            tx, ty = to_xy(tlat, tlon)
+            dx, dy = tx - px, ty - py
+            target_az = math.degrees(math.atan2(dx, dy)) % 360.0
         dx, dy = tx - px, ty - py
-        target_az = math.degrees(math.atan2(dx, dy)) % 360.0
 
         eq_cal = eq_path.replace(".jpg", "_cal.jpg")
-        cal = eq.resize((1440, 560)).copy()
-        dr = ImageDraw.Draw(cal)
-        for az in range(0, 360, 45):
-            if args.origin_left:
-                u = (((az - (origin_az + args.az_offset)) % 360.0) / 360.0) * 1440
-            else:
-                u = (((az - (origin_az + args.az_offset) + 180.0) % 360.0) / 360.0) * 1440
-            dr.line([(u, 0), (u, 560)], fill=(255, 220, 40), width=1)
-            dr.text((u + 4, 10), f"{az}°", fill=(255, 220, 40))
-        cal.save(eq_cal, quality=82)
+        if not os.path.exists(eq_cal):
+            cal = eq.resize((1440, 560)).copy()
+            dr = ImageDraw.Draw(cal)
+            for az in range(0, 360, 45):
+                if args.origin_left:
+                    u = (((az - (origin_az + args.az_offset)) % 360.0) / 360.0) * 1440
+                else:
+                    u = (((az - (origin_az + args.az_offset) + 180.0) % 360.0) / 360.0) * 1440
+                dr.line([(u, 0), (u, 560)], fill=(255, 220, 40), width=1)
+                dr.text((u + 4, 10), f"{az}°", fill=(255, 220, 40))
+            cal.save(eq_cal, quality=82)
 
         crop = project_rectilinear(
             eq, target_az, pitch, origin_az + args.az_offset, origin_top,

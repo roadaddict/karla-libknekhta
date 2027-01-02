@@ -24,8 +24,8 @@ import mapbox_earcut as earcut
 import numpy as np
 from PIL import Image
 from scipy.ndimage import distance_transform_edt, gaussian_filter
-from shapely.geometry import LineString, MultiLineString, Polygon
-from shapely.ops import unary_union
+from shapely.geometry import LineString, MultiLineString, Polygon, box as sbox
+from shapely.ops import linemerge, polygonize, unary_union
 
 M_PER_DEG = 111320.0
 X0 = -340.0
@@ -86,25 +86,55 @@ def fetch_osm(lat0, lon0, cache_path):
 );
 out body; >; out skel qt;"""
 
-    data = None
-    for attempt in range(4):
-        url = OVERPASS_URLS[attempt % len(OVERPASS_URLS)]
-        print(f"[OSM] fetching from {url} (attempt {attempt+1})...")
+    # Fast reliable primary: 2x2 tiled official OSM 0.6 map.json
+    elems = []
+    seen = set()
+    xm = (w_lon + e_lon) * 0.5
+    ym = (s_lat + n_lat) * 0.5
+    sub_boxes = [
+        (w_lon, s_lat, xm, ym),
+        (xm, s_lat, e_lon, ym),
+        (w_lon, ym, xm, n_lat),
+        (xm, ym, e_lon, n_lat),
+    ]
+    ok_all = True
+    for idx, (lon_a, lat_a, lon_b, lat_b) in enumerate(sub_boxes):
+        api_url = f"https://api.openstreetmap.org/api/0.6/map.json?bbox={lon_a:.6f},{lat_a:.6f},{lon_b:.6f},{lat_b:.6f}"
+        print(f"[OSM] fetching tile {idx+1}/4 from api.openstreetmap.org...")
         try:
-            req = urllib.request.Request(
-                url,
-                data=urllib.parse.urlencode({"data": q}).encode(),
-                headers={"User-Agent": UA},
-            )
-            with urllib.request.urlopen(req, timeout=70) as r:
-                raw = r.read().decode("utf-8")
-                data = json.loads(raw)
-                break
+            req = urllib.request.Request(api_url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=35) as r:
+                d = json.loads(r.read().decode("utf-8"))
+                for el in d.get("elements", []):
+                    k = (el["type"], el["id"])
+                    if k not in seen:
+                        seen.add(k)
+                        elems.append(el)
         except Exception as e:
-            print(f"  WARN: {e}")
-            time.sleep(3 + attempt * 2)
+            print(f"  WARN tile {idx+1}: {e}")
+            ok_all = False
+            break
+    data = {"elements": elems} if (ok_all and elems) else None
+
     if not data:
-        raise RuntimeError("Failed to fetch OSM data from Overpass mirrors")
+        for attempt in range(4):
+            url = OVERPASS_URLS[attempt % len(OVERPASS_URLS)]
+            print(f"[OSM] fetching from {url} (attempt {attempt+1})...")
+            try:
+                req = urllib.request.Request(
+                    url,
+                    data=urllib.parse.urlencode({"data": q}).encode(),
+                    headers={"User-Agent": UA},
+                )
+                with urllib.request.urlopen(req, timeout=70) as r:
+                    raw = r.read().decode("utf-8")
+                    data = json.loads(raw)
+                    break
+            except Exception as e:
+                print(f"  WARN: {e}")
+                time.sleep(3 + attempt * 2)
+    if not data:
+        raise RuntimeError("Failed to fetch OSM data from OSM 0.6 API and Overpass mirrors")
 
     if cache_path:
         os.makedirs(os.path.dirname(cache_path), exist_ok=True)
@@ -129,7 +159,7 @@ def num2deg(xt, yt, z):
     return lat, lon
 
 
-def fetch_dem(lat0, lon0, dem_cache, aprons=None, blds=None):
+def fetch_dem(lat0, lon0, dem_cache, aprons=None, blds=None, water_polys=None):
     os.makedirs(dem_cache, exist_ok=True)
     to_xy, to_ll = make_proj(lat0, lon0)
     z = 14
@@ -186,7 +216,7 @@ def fetch_dem(lat0, lon0, dem_cache, aprons=None, blds=None):
     )
     # Smooth slight DEM noise (AWS Terrarium z14 has ~2-3m steps in flat areas)
     H = gaussian_filter(H, sigma=2.2)
-    H = H - float(H.min()) + 4.0
+    H = H - float(H.min()) + 10.0 if water_polys else H - float(H.min()) + 4.0
 
     # Smoothly flatten airfield aprons & terminal pads so aircraft and terminals sit flush
     if aprons:
@@ -195,7 +225,6 @@ def fetch_dem(lat0, lon0, dem_cache, aprons=None, blds=None):
             pts = np.round((np.array(ap["p"], dtype=np.float64) - X0) / HSTEP).astype(np.int32)
             if len(pts) >= 3:
                 cv2.fillPoly(amask, [pts], 1)
-        # Also include hand-crafted terminal buildings
         for b in (blds or []):
             if b.get("hand"):
                 pts = np.round((np.array(b["p"], dtype=np.float64) - X0) / HSTEP).astype(np.int32)
@@ -203,15 +232,44 @@ def fetch_dem(lat0, lon0, dem_cache, aprons=None, blds=None):
                     cv2.fillPoly(amask, [pts], 1)
         if amask.any():
             pad_h = float(np.median(H[amask > 0]))
-            # Dilate mask slightly and blur for smooth ramp
             amask_d = cv2.dilate(amask, np.ones((7, 7), np.uint8))
             w = gaussian_filter(amask_d.astype(np.float32), sigma=6.0)
             w = np.clip(w * 1.4, 0, 1)
             H = H * (1 - w) + pad_h * w
             print(f"[DEM] flattened apron/terminal pad to h={pad_h:.2f}m (cells={int(amask.sum())})")
 
+    water_h = None
+    if water_polys:
+        wmask = np.zeros((HN, HN), dtype=np.uint8)
+        for wp in water_polys:
+            pts = np.round((np.array(wp["p"], dtype=np.float64) - X0) / HSTEP).astype(np.int32)
+            if len(pts) >= 3:
+                cv2.fillPoly(wmask, [pts], 1)
+            for h_ring in wp.get("holes", []):
+                hpts = np.round((np.array(h_ring, dtype=np.float64) - X0) / HSTEP).astype(np.int32)
+                if len(hpts) >= 3:
+                    cv2.fillPoly(wmask, [hpts], 0)
+        if wmask.any():
+            # Sample natural bank height along 10-30m land band adjacent to the water
+            dist_land = distance_transform_edt(wmask == 0) * HSTEP
+            band = (dist_land >= 8.0) & (dist_land <= 30.0)
+            bank_h = float(np.median(H[band])) if band.any() else float(np.median(H[wmask == 0]))
+            bank_h = max(bank_h, 9.5)
+            water_h = round(bank_h - 3.6, 2)
+            bed_h = max(1.5, water_h - 4.2)
+
+            # Level the embankment promenade strip (0..22m inland) smoothly toward bank_h
+            prom_w = np.clip(1.0 - np.maximum(0.0, dist_land - 4.0) / 22.0, 0.0, 1.0)
+            prom_w = prom_w * prom_w * (3.0 - 2.0 * prom_w)
+            prom_w = np.where(wmask > 0, 0.0, prom_w)
+            H = H * (1.0 - prom_w * 0.85) + bank_h * (prom_w * 0.85)
+
+            # Carve sharp riverbed inside wmask down to bed_h so granite walls plunge straight into deep water
+            H = np.where(wmask > 0, bed_h, H)
+            print(f"[DEM] carved river water={int(wmask.sum())} cells | bank_h={bank_h:.2f}m water_h={water_h:.2f}m bed_h={bed_h:.2f}m")
+
     print(f"[DEM] height range: {H.min():.2f}..{H.max():.2f}m")
-    return H
+    return (H, water_h) if water_polys is not None else H
 
 
 def poly_area(pts):
@@ -309,7 +367,8 @@ def classify_building(tags, area, district):
     return s, l, l * 3.1 + 0.7
 
 
-def extract_osm_features(data, lat0, lon0, district):
+def extract_osm_features(data, lat0, lon0, district, hand_ids=None):
+    hand_ids = set(hand_ids or [])
     to_xy, _ = make_proj(lat0, lon0)
     nodes = {}
     ways = {}
@@ -398,7 +457,7 @@ def extract_osm_features(data, lat0, lon0, district):
             continue
         s, l, h = classify_building(t, ar, district)
         nm = (t.get("name") or "").lower()
-        is_hand = False
+        is_hand = str(wid) in hand_ids
         if district == "airport":
             # Mark main terminal buildings for hand-crafted architecture in js/airport.js
             if t.get("aeroway") == "terminal" or "терминал" in nm or "аэровокзал" in nm or (
@@ -538,6 +597,146 @@ def extract_osm_features(data, lat0, lon0, district):
 
     fences = [f for f in fences if len(f["p"]) >= 2]
     return bld, roads, cross, lots, aprons, taxiways, stands, lawns, fences, trees_osm
+
+
+def extract_water_features(data, lat0, lon0):
+    """Extract OSM river/water polygons (ways + multipolygon relations) and east-bank embankment polyline."""
+    to_xy, _ = make_proj(lat0, lon0)
+    nodes = {}
+    ways = {}
+    rels = []
+    for e in data["elements"]:
+        if e["type"] == "node":
+            nodes[e["id"]] = to_xy(e["lat"], e["lon"])
+        elif e["type"] == "way":
+            ways[e["id"]] = e
+        elif e["type"] == "relation":
+            rels.append(e)
+
+    def way_pts(wid):
+        w = ways.get(wid)
+        if not w:
+            return []
+        return [nodes[n] for n in w.get("nodes", []) if n in nodes]
+
+    def is_water_tags(t):
+        return (
+            t.get("natural") == "water"
+            or t.get("waterway") == "riverbank"
+            or t.get("water") in ("river", "lake", "reservoir", "canal", "oxbow")
+        )
+
+    clip_box = sbox(X0 - 40.0, X0 - 40.0, X1 + 40.0, X1 + 40.0)
+    raw_polys = []
+
+    # 1) Relations (e.g. Angara River multipolygons)
+    for r in rels:
+        t = r.get("tags", {})
+        if not is_water_tags(t):
+            continue
+        outer_lines, inner_lines = [], []
+        for m in r.get("members", []):
+            if m.get("type") != "way":
+                continue
+            pts = way_pts(m["ref"])
+            if len(pts) < 2:
+                continue
+            ls = LineString(pts)
+            if m.get("role") == "inner":
+                inner_lines.append(ls)
+            else:
+                outer_lines.append(ls)
+        if not outer_lines:
+            continue
+        try:
+            op = list(polygonize(unary_union(outer_lines)))
+            ip = list(polygonize(unary_union(inner_lines))) if inner_lines else []
+            geom = unary_union(op)
+            if ip:
+                geom = geom.difference(unary_union(ip))
+            clipped = geom.intersection(clip_box)
+            if not clipped.is_empty:
+                raw_polys.append((clipped, t.get("name", "")))
+        except Exception as e:
+            print(f"[WATER] rel {r.get('id')} warn: {e}")
+
+    # 2) Closed water ways
+    for wid, w in ways.items():
+        t = w.get("tags", {})
+        if not is_water_tags(t):
+            continue
+        pts = way_pts(wid)
+        if len(pts) < 4 or pts[0] != pts[-1]:
+            continue
+        try:
+            p = Polygon(pts).buffer(0)
+            clipped = p.intersection(clip_box)
+            if not clipped.is_empty and clipped.area > 50.0:
+                raw_polys.append((clipped, t.get("name", "")))
+        except Exception:
+            pass
+
+    if not raw_polys:
+        return [], []
+
+    water_out = []
+    # Merge all water polygons into clean non-overlapping geometry for shoreline extraction
+    merged = unary_union([g for g, _ in raw_polys]).buffer(0)
+    geoms = [merged] if merged.geom_type == "Polygon" else list(getattr(merged, "geoms", []))
+    for g in geoms:
+        if g.geom_type != "Polygon" or g.area < 80.0:
+            continue
+        ext = [[round(x, 2), round(y, 2)] for x, y in list(g.exterior.coords)[:-1]]
+        holes = [
+            [[round(x, 2), round(y, 2)] for x, y in list(hr.coords)[:-1]]
+            for hr in g.interiors
+            if Polygon(hr).area > 25.0
+        ]
+        if len(ext) >= 3:
+            water_out.append({"p": ext, "holes": holes, "n": "Ангара"})
+
+    # Extract east/south embankment shoreline (where river meets Gagarina Blvd / Lower Embankment)
+    emb_segs = []
+    for g in geoms:
+        if g.geom_type != "Polygon" or g.area < 5000.0:
+            continue
+        # Ensure CCW exterior so interior (water) is on the LEFT of each directed edge (dx, dy),
+        # meaning outward land normal is (dy, -dx). Keep segments facing east (nx>0.2) or south-east (ny<-0.3).
+        ring = ensure_ccw(list(g.exterior.coords)[:-1])
+        m = len(ring)
+        for i in range(m):
+            a = ring[i]
+            b = ring[(i + 1) % m]
+            # Skip synthetic tile-clip boundary edges near X0-40 / X1+40
+            if (
+                (abs(a[0] - (X0 - 40)) < 1.0 and abs(b[0] - (X0 - 40)) < 1.0)
+                or (abs(a[0] - (X1 + 40)) < 1.0 and abs(b[0] - (X1 + 40)) < 1.0)
+                or (abs(a[1] - (X0 - 40)) < 1.0 and abs(b[1] - (X0 - 40)) < 1.0)
+                or (abs(a[1] - (X1 + 40)) < 1.0 and abs(b[1] - (X1 + 40)) < 1.0)
+            ):
+                continue
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            l = math.hypot(dx, dy)
+            if l < 0.5:
+                continue
+            nx, ny = dy / l, -dx / l
+            if nx > 0.22 or ny < -0.35:
+                emb_segs.append(LineString([a, b]))
+
+    embankment = []
+    if emb_segs:
+        merged_l = linemerge(MultiLineString(emb_segs))
+        parts = [merged_l] if merged_l.geom_type == "LineString" else list(getattr(merged_l, "geoms", []))
+        if parts:
+            best = max(parts, key=lambda ls: ls.length).simplify(1.2, preserve_topology=False)
+            pts = [[round(x, 2), round(y, 2)] for x, y in best.coords]
+            # Keep south->north (or west->east for Lower Embankment) ordering
+            if len(pts) >= 2 and (pts[0][1] > pts[-1][1] and abs(pts[-1][1] - pts[0][1]) > abs(pts[-1][0] - pts[0][0])):
+                pts.reverse()
+            embankment = pts
+
+    print(f"[WATER] extracted {len(water_out)} polygons | embankment shoreline={len(embankment)} pts")
+    return water_out, embankment
 
 
 def write_poly_bin(polys, path, z_mm=20, extra_rings=None):
@@ -1062,14 +1261,15 @@ def write_placeholder_gi(out_dir):
     print("[GI] wrote initial placeholder b0-b3/n2-n3.webp (will be overwritten by Embree bake)")
 
 
-def populate_street_furniture(roads, bld, aprons, lots, trees_osm, district):
-    """Generate street lamp poles, trees, and parked cars keeping clear of roads & aprons."""
+def populate_street_furniture(roads, bld, aprons, lots, trees_osm, district, water_polys=None):
+    """Generate street lamp poles, trees, and parked cars keeping clear of roads, aprons, and water."""
     rng = np.random.default_rng(42)
 
     # Spatial check helper using fast CV2 masks at 1m resolution
     occ_road = np.zeros((LNRES, LNRES), dtype=np.uint8)
     occ_bld = np.zeros((LNRES, LNRES), dtype=np.uint8)
     occ_apron = np.zeros((LNRES, LNRES), dtype=np.uint8)
+    occ_water = np.zeros((LNRES, LNRES), dtype=np.uint8)
     for r in roads:
         if r["h"] == "foot":
             continue
@@ -1084,17 +1284,28 @@ def populate_street_furniture(roads, bld, aprons, lots, trees_osm, district):
         p = np.round(np.array(ap["p"]) - X0).astype(np.int32)
         if len(p) >= 3:
             cv2.fillPoly(occ_apron, [p], 1)
+    for wp in (water_polys or []):
+        p = np.round(np.array(wp["p"]) - X0).astype(np.int32)
+        if len(p) >= 3:
+            cv2.fillPoly(occ_water, [p], 1)
+        for hr in wp.get("holes", []):
+            hp = np.round(np.array(hr) - X0).astype(np.int32)
+            if len(hp) >= 3:
+                cv2.fillPoly(occ_water, [hp], 0)
+    if occ_water.any():
+        occ_water = cv2.dilate(occ_water, np.ones((5, 5), np.uint8))
 
     def clear_spot(x, y, pad=0):
         ix, iy = int(round(x - X0)), int(round(y - X0))
         if ix < 6 or iy < 6 or ix >= LNRES - 6 or iy >= LNRES - 6:
             return False
         if pad == 0:
-            return not (occ_road[iy, ix] or occ_bld[iy, ix] or occ_apron[iy, ix])
+            return not (occ_road[iy, ix] or occ_bld[iy, ix] or occ_apron[iy, ix] or occ_water[iy, ix])
         return not (
             occ_road[iy - pad:iy + pad + 1, ix - pad:ix + pad + 1].any()
             or occ_bld[iy - pad:iy + pad + 1, ix - pad:ix + pad + 1].any()
             or occ_apron[iy - pad:iy + pad + 1, ix - pad:ix + pad + 1].any()
+            or occ_water[iy - pad:iy + pad + 1, ix - pad:ix + pad + 1].any()
         )
 
     # Lamp poles along primary/secondary/tertiary roads
@@ -1212,16 +1423,23 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--cache", required=True)
     ap.add_argument("--dem-cache", required=True)
+    ap.add_argument("--hand-ids", default="", help="Comma-separated OSM building IDs marked hand=True")
     args = ap.parse_args()
+    hand_ids = [s.strip() for s in args.hand_ids.split(",") if s.strip()]
 
     os.makedirs(args.out, exist_ok=True)
     data = fetch_osm(args.lat, args.lon, args.cache)
     bld, roads, cross, lots, aprons, taxiways, stands, lawns, fences, trees_osm = extract_osm_features(
-        data, args.lat, args.lon, args.district
+        data, args.lat, args.lon, args.district, hand_ids=hand_ids
     )
-    print(f"[GEN] buildings={len(bld)} (hand={sum(1 for b in bld if b.get('hand'))}) roads={len(roads)} aprons={len(aprons)} stands={len(stands)} lots={len(lots)} fences={len(fences)}")
+    water, embankment = extract_water_features(data, args.lat, args.lon)
+    print(f"[GEN] buildings={len(bld)} (hand={sum(1 for b in bld if b.get('hand'))}) roads={len(roads)} aprons={len(aprons)} stands={len(stands)} lots={len(lots)} fences={len(fences)} water={len(water)} emb={len(embankment)}")
 
-    H = fetch_dem(args.lat, args.lon, args.dem_cache, aprons=aprons, blds=bld)
+    if water:
+        H, water_h = fetch_dem(args.lat, args.lon, args.dem_cache, aprons=aprons, blds=bld, water_polys=water)
+    else:
+        H = fetch_dem(args.lat, args.lon, args.dem_cache, aprons=aprons, blds=bld)
+        water_h = None
     np.round(np.clip(H, 0, None) * 200.0).astype(np.uint16).tofile(os.path.join(args.out, "height.bin"))
 
     pave = build_pave_mesh(roads, bld)
@@ -1230,7 +1448,7 @@ def main():
     walk = build_walk_graph(roads)
     kerb, kerbL, marks, _ = build_kerbs_and_marks(roads)
     lanes = build_lanes(roads, args.district)
-    poles, trees, cars = populate_street_furniture(roads, bld, aprons, lots, trees_osm, args.district)
+    poles, trees, cars = populate_street_furniture(roads, bld, aprons, lots, trees_osm, args.district, water_polys=water)
 
     # Save world.json
     world = {
@@ -1257,6 +1475,10 @@ def main():
         "taxi": taxiways,
         "stands": stands,
     }
+    if water:
+        world["water"] = water
+        world["water_h"] = water_h
+        world["embankment"] = embankment
     wpath = os.path.join(args.out, "world.json")
     with open(wpath, "w", encoding="utf-8") as f:
         json.dump(world, f, ensure_ascii=False, separators=(",", ":"))
@@ -1266,19 +1488,21 @@ def main():
     build_winter_files(roads, aprons, bld, poles, trees, H, args.out)
     write_placeholder_gi(args.out)
 
-    # Print key landmarks for districts.js / airport.js
-    print("\n=== KEY HAND-CRAFTED BUILDINGS ===")
+    # Print key landmarks for districts.js
+    print("\n=== KEY NAMED BUILDINGS ===")
     for b in bld:
-        if b.get("hand") or b.get("aero") or ("ширямова" in b.get("a", "").lower() and len(b.get("p", [])) >= 4):
+        if b.get("hand") or b.get("aero") or b.get("n"):
             cx = sum(p[0] for p in b["p"]) / len(b["p"])
             cy = sum(p[1] for p in b["p"]) / len(b["p"])
-            if abs(cx - 100) < 420 and abs(cy - 60) < 280:
+            if b.get("hand") or any(k in (b.get("n") or "").lower() for k in ["белый", "музей", "драм", "ангара", "востсиб", "спасск", "богоявл", "костёл", "костел", "правительств", "гагарин", "библиот"]):
                 print(f"  id={b['id']} hand={bool(b.get('hand'))} ({cx:+.1f},{cy:+.1f}) h={b['h']}m l={b['l']} a='{b['a']}' n='{b['n']}'")
-    print("\n=== AIRCRAFT STANDS ===")
-    for st in stands[:12]:
-        print(f"  {st['name']}: ({st['x']:+.1f},{st['y']:+.1f}) a={st['a']:.2f}")
-    print("\n=== MAIN LANE (SHIRYAMOVA) ===")
-    print("  npts:", len(lanes["main"]), "sample:", lanes["main"][::max(1, len(lanes["main"]) // 6)])
+    if stands:
+        print("\n=== AIRCRAFT STANDS ===")
+        for st in stands[:12]:
+            print(f"  {st['name']}: ({st['x']:+.1f},{st['y']:+.1f}) a={st['a']:.2f}")
+    if embankment:
+        print(f"\n=== EMBANKMENT SHORELINE ({len(embankment)} pts) ===")
+        print("  start:", embankment[0], "mid:", embankment[len(embankment) // 2], "end:", embankment[-1])
 
 
 if __name__ == "__main__":
